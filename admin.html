@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>إدارة وينها؟ | البلاغات</title>
+  <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header><a class="logo" href="index.html">وينها<b>؟</b></a><a class="btn" href="index.html">رجوع للموقع</a></header>
+  <main>
+    <form id="login" class="form">
+      <h1>دخول الإدارة</h1>
+      <label>اسم المستخدم<input name="user" required autocomplete="username"></label>
+      <label>كلمة المرور<input name="pass" type="password" required autocomplete="current-password"></label>
+      <button class="btn">دخول</button>
+      <p id="err" role="alert"></p>
+    </form>
+    <section id="panel" hidden>
+    <button class="btn ghost" id="logout">تسجيل الخروج</button>
+    <h1 id="count"></h1>
+    <p class="note">نسخة تجريبية: تظهر هنا البلاغات المرسلة من هذا المتصفح فقط.</p>
+    <div class="grid" id="reports"></div>
+    </section>
+  </main>
+  <script>
+    const read = k => { try { return JSON.parse(localStorage.getItem('wynha_' + k)) ?? []; } catch { return []; } };
+    const write = (k, v) => { try { localStorage.setItem('wynha_' + k, JSON.stringify(v)); } catch { alert('تعذّر الحفظ'); } };
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+    function show() {
+      const reports = read('reports'), ads = read('ads');
+      document.getElementById('count').textContent = 'البلاغات: ' + reports.length;
+      document.getElementById('reports').innerHTML = reports.map((r, i) => {
+        const a = ads.find(x => x.id === r.id);
+        return `<div class="card"><div class="body">
+          <h3>${a ? esc(a.title) : 'إعلان محذوف'}</h3>
+          <p>سبب البلاغ: ${esc(r.reason)}</p>
+          ${r.date ? `<small>${new Date(r.date).toLocaleString('ar-SA-u-ca-gregory')}</small>` : ''}
+          ${a ? `<p><small>${esc(a.desc)}</small></p>` : ''}
+          <form class="form" data-i="${i}">
+            <label>ردك على البلاغ<textarea name="reply" required maxlength="400">${esc(r.reply)}</textarea></label>
+            <button class="btn sky">${r.reply ? 'تحديث الرد' : 'إرسال الرد'}</button>
+          </form>
+          <div class="row">
+            ${a ? `<a class="btn" href="index.html#ad-${esc(a.id)}">عرض الإعلان</a><button class="btn red" data-del="${esc(a.id)}">حذف الإعلان</button>` : ''}
+            <button class="btn ghost" data-skip="${i}">تجاهل البلاغ</button>
+          </div></div></div>`;
+      }).join('') || '<div class="empty">ما فيه بلاغات حالياً.</div>';
+    }
+
+    document.getElementById('reports').addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      const { del, skip } = b.dataset;
+      if (del && confirm('تحذف الإعلان نهائياً؟')) {
+        write('ads', read('ads').filter(a => a.id !== del));
+      }
+      if (skip) write('reports', read('reports').filter((_, i) => i !== Number(skip)));
+      show();
+    });
+
+    document.getElementById('reports').addEventListener('submit', e => {
+      e.preventDefault();
+      const reports = read('reports');
+      reports[e.target.dataset.i].reply = new FormData(e.target).get('reply').trim();
+      write('reports', reports);
+      show();
+      alert('حُفظ الرد');
+    });
+
+    // ملاحظة: دخول تجريبي داخل المتصفح وليس حماية حقيقية
+    const KEY = 'ecde481badf2113f6bdb44a2c90bb64bf9ae8fcc9fd3b3ad1f69fbb382f5533e';
+    const session = on => {
+      document.getElementById('login').hidden = on;
+      document.getElementById('panel').hidden = !on;
+      if (on) show();
+    };
+    document.getElementById('login').addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = e.target, text = f.user.value.trim() + ':' + f.pass.value;
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      const ok = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('') === KEY;
+      document.getElementById('err').textContent = ok ? '' : 'الاسم أو كلمة المرور غير صحيحة';
+      if (ok) { sessionStorage.setItem('wynha_admin', '1'); f.reset(); session(true); }
+    });
+    document.getElementById('logout').addEventListener('click', () => { sessionStorage.removeItem('wynha_admin'); session(false); });
+    addEventListener('storage', show);
+    session(sessionStorage.getItem('wynha_admin') === '1');
+  </script>
+</body>
+</html>
