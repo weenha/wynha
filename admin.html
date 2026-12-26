@@ -23,76 +23,80 @@
       <p id="err" role="alert"></p>
     </form>
     <section id="panel" hidden>
-    <button class="btn ghost" id="logout">تسجيل الخروج</button>
-    <h1 id="count"></h1>
-    <p class="note">نسخة تجريبية: تظهر هنا البلاغات المرسلة من هذا المتصفح فقط.</p>
-    <div class="grid" id="reports"></div>
+      <div class="row"><span id="tabs" class="row"></span><button class="btn ghost" id="logout">تسجيل الخروج</button></div>
+      <p class="note">تظهر هنا بيانات هذا المتصفح فقط.</p>
+      <div class="grid" id="items"></div>
     </section>
   </main>
   <script>
     const read = k => { try { return JSON.parse(localStorage.getItem('wynha_' + k)) ?? []; } catch { return []; } };
     const write = (k, v) => { try { localStorage.setItem('wynha_' + k, JSON.stringify(v)); } catch { alert('تعذّر الحفظ'); } };
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+    const $ = id => document.getElementById(id);
+    // الأول له تحكم كامل، والثاني للبلاغات فقط
+    const USERS = { 'ecde481badf2113f6bdb44a2c90bb64bf9ae8fcc9fd3b3ad1f69fbb382f5533e': 'owner', 'e3dfdcea09048519132067f731415cd458d30b65c76ffa30074bbb3a62c1aa2e': 'staff' };
+    let role = sessionStorage.getItem('wynha_admin'), tab = 'open';
 
     function show() {
+      $('login').hidden = !!role; $('panel').hidden = !role;
+      if (!role) return;
       const reports = read('reports'), ads = read('ads');
-      document.getElementById('count').textContent = 'البلاغات: ' + reports.length;
-      document.getElementById('reports').innerHTML = reports.map((r, i) => {
-        const a = ads.find(x => x.id === r.id);
-        return `<div class="card"><div class="body">
-          <h3>${a ? esc(a.title) : 'إعلان محذوف'}</h3>
-          <p>سبب البلاغ: ${esc(r.reason)}</p>
-          ${r.date ? `<small>${new Date(r.date).toLocaleString('ar-SA-u-ca-gregory')}</small>` : ''}
-          ${a ? `<p><small>${esc(a.desc)}</small></p>` : ''}
-          <form class="form" data-i="${i}">
-            <label>ردك على البلاغ<textarea name="reply" required maxlength="400">${esc(r.reply)}</textarea></label>
-            <button class="btn sky">${r.reply ? 'تحديث الرد' : 'إرسال الرد'}</button>
-          </form>
-          <div class="row">
-            ${a ? `<a class="btn" href="index.html#ad-${esc(a.id)}">عرض الإعلان</a><button class="btn red" data-del="${esc(a.id)}">حذف الإعلان</button>` : ''}
-            <button class="btn ghost" data-skip="${i}">تجاهل البلاغ</button>
-          </div></div></div>`;
-      }).join('') || '<div class="empty">ما فيه بلاغات حالياً.</div>';
+      const tabs = [['open', 'غير المنفذة', reports.filter(r => !r.done).length], ['done', 'المنفذة', reports.filter(r => r.done).length]];
+      if (role === 'owner') tabs.push(['ads', 'كل الإعلانات', ads.length]);
+      $('tabs').innerHTML = tabs.map(([k, t, n]) => `<button class="btn ${k === tab ? '' : 'ghost'}" data-tab="${k}">${t} (${n})</button>`).join('');
+      const html = tab === 'ads' ? ads.map(a => `<form class="card body form" data-ad="${esc(a.id)}">
+          <label>العنوان<input name="title" required maxlength="60" value="${esc(a.title)}"></label>
+          <label>الوصف<textarea name="desc" required maxlength="600">${esc(a.desc)}</textarea></label>
+          <small>${esc(a.city)}، ${esc(a.area)}</small>
+          <button class="btn">حفظ</button><button type="button" class="btn red" data-del="${esc(a.id)}">حذف الإعلان</button>
+        </form>`) : reports.map((r, i) => {
+          if (!!r.done !== (tab === 'done')) return '';
+          const a = ads.find(x => x.id === r.id);
+          return `<form class="card body form" data-i="${i}">
+            <h3>${a ? esc(a.title) : 'إعلان محذوف'}</h3><p>سبب البلاغ: ${esc(r.reason)}</p>
+            <label>ردك<textarea name="reply" required maxlength="400">${esc(r.reply)}</textarea></label>
+            <button class="btn sky">حفظ الرد</button>
+            <button type="button" class="btn" data-done="${i}">${r.done ? 'إرجاع لغير المنفذة' : 'تم التنفيذ'}</button>
+            ${a ? `<a class="btn ghost" href="index.html#ad-${esc(a.id)}">عرض الإعلان</a>` : ''}
+            ${a && role === 'owner' ? `<button type="button" class="btn red" data-del="${esc(a.id)}">حذف الإعلان</button>` : ''}
+          </form>`;
+        });
+      $('items').innerHTML = html.join('') || '<div class="empty">ما فيه شي هنا.</div>';
     }
 
-    document.getElementById('reports').addEventListener('click', e => {
+    $('panel').addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b) return;
-      const { del, skip } = b.dataset;
-      if (del && confirm('تحذف الإعلان نهائياً؟')) {
+      const { tab: t, done, del } = b.dataset;
+      if (b.id === 'logout') { sessionStorage.removeItem('wynha_admin'); role = null; tab = 'open'; }
+      if (t) tab = t;
+      if (done) { const r = read('reports'); r[done].done = !r[done].done; write('reports', r); }
+      if (del && role === 'owner' && confirm('تحذف الإعلان نهائياً؟')) {
         write('ads', read('ads').filter(a => a.id !== del));
+        write('reports', read('reports').map(r => r.id === del ? { ...r, done: true } : r));
       }
-      if (skip) write('reports', read('reports').filter((_, i) => i !== Number(skip)));
-      show();
+      if (t || done || del || b.id === 'logout') show();
     });
 
-    document.getElementById('reports').addEventListener('submit', e => {
+    $('panel').addEventListener('submit', e => {
       e.preventDefault();
-      const reports = read('reports');
-      reports[e.target.dataset.i].reply = new FormData(e.target).get('reply').trim();
-      write('reports', reports);
-      show();
-      alert('حُفظ الرد');
+      const f = e.target, d = Object.fromEntries(new FormData(f));
+      if (f.dataset.ad && role === 'owner') write('ads', read('ads').map(a => a.id === f.dataset.ad ? { ...a, ...d } : a));
+      if (f.dataset.i) { const r = read('reports'); r[f.dataset.i].reply = d.reply.trim(); write('reports', r); }
+      show(); alert('تم الحفظ');
     });
 
-    // ملاحظة: دخول تجريبي داخل المتصفح وليس حماية حقيقية
-    const KEYS = ['ecde481badf2113f6bdb44a2c90bb64bf9ae8fcc9fd3b3ad1f69fbb382f5533e', 'e3dfdcea09048519132067f731415cd458d30b65c76ffa30074bbb3a62c1aa2e'];
-    const session = on => {
-      document.getElementById('login').hidden = on;
-      document.getElementById('panel').hidden = !on;
-      if (on) show();
-    };
-    document.getElementById('login').addEventListener('submit', async e => {
+    $('login').addEventListener('submit', async e => {
       e.preventDefault();
       const f = e.target, text = f.user.value.trim() + ':' + f.pass.value;
       const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-      const ok = KEYS.includes([...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join(''));
-      document.getElementById('err').textContent = ok ? '' : 'الاسم أو كلمة المرور غير صحيحة';
-      if (ok) { sessionStorage.setItem('wynha_admin', '1'); f.reset(); session(true); }
+      role = USERS[[...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('')] || null;
+      $('err').textContent = role ? '' : 'الاسم أو كلمة المرور غير صحيحة';
+      if (role) { sessionStorage.setItem('wynha_admin', role); f.reset(); show(); }
     });
-    document.getElementById('logout').addEventListener('click', () => { sessionStorage.removeItem('wynha_admin'); session(false); });
+
     addEventListener('storage', show);
-    session(sessionStorage.getItem('wynha_admin') === '1');
+    show();
   </script>
 </body>
 </html>
