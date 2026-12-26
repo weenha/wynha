@@ -72,7 +72,7 @@
     });
 
     // ملاحظة: دخول تجريبي داخل المتصفح وليس حماية حقيقية
-    const KEY = 'ecde481badf2113f6bdb44a2c90bb64bf9ae8fcc9fd3b3ad1f69fbb382f5533e';
+    const KEYS = ['ecde481badf2113f6bdb44a2c90bb64bf9ae8fcc9fd3b3ad1f69fbb382f5533e', 'e3dfdcea09048519132067f731415cd458d30b65c76ffa30074bbb3a62c1aa2e'];
     const session = on => {
       document.getElementById('login').hidden = on;
       document.getElementById('panel').hidden = !on;
@@ -82,7 +82,7 @@
       e.preventDefault();
       const f = e.target, text = f.user.value.trim() + ':' + f.pass.value;
       const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-      const ok = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('') === KEY;
+      const ok = KEYS.includes([...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join(''));
       document.getElementById('err').textContent = ok ? '' : 'الاسم أو كلمة المرور غير صحيحة';
       if (ok) { sessionStorage.setItem('wynha_admin', '1'); f.reset(); session(true); }
     });
