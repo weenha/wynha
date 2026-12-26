@@ -137,11 +137,16 @@ async function mine() {
 
 function account() {
   app.innerHTML = profile ? `<div class="form"><h1>هلا ${esc(profile.first)} ${esc(profile.last)}</h1><p>${esc(profile.email)}</p><button class="btn red" data-act="logout">تسجيل الخروج</button></div>`
-  : `<form id="account" class="form"><h1>تسجيل الدخول</h1>
+  : `<form id="signin" class="form"><h1>تسجيل الدخول</h1>
+    <label>الإيميل<input name="email" type="email" required autocomplete="email"></label>
+    <label>كلمة المرور<input name="password" type="password" required autocomplete="current-password"></label>
+    <button class="btn">دخول</button></form>
+    <form id="account" class="form"><h2>ما عندك حساب؟ سجل جديد</h2>
     <label>الاسم<input name="first" required maxlength="30" autocomplete="given-name"></label>
     <label>اسم العائلة<input name="last" required maxlength="30" autocomplete="family-name"></label>
     <label>الإيميل<input name="email" type="email" required maxlength="100" autocomplete="email"></label>
-    <button class="btn">تسجيل</button></form>`;
+    <label>كلمة المرور (8 خانات على الأقل)<input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+    <button class="btn sky">إنشاء حساب</button></form>`;
 }
 
 function route() {
@@ -172,16 +177,24 @@ app.addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target, d = Object.fromEntries(new FormData(f)), id = f.dataset.id;
   const btn = f.querySelector('button:not([type=button])');
-  if (f.id !== 'account') {
+  if (f.id !== 'account' && f.id !== 'signin') {
     const error = unsafe([d.msg, d.reply, d.title, d.desc, d.area].filter(Boolean).join(' | '));
     if (error) return toast(error);
   }
   btn.disabled = true;
   try {
-    if (f.id === 'account') {
-      await signIn();
-      await run(db.from('profiles').upsert({ id: me, ...d }));
+    if (f.id === 'signin') {
+      const { error } = await db.auth.signInWithPassword(d);
+      if (error) return toast('الإيميل أو كلمة المرور غير صحيحة');
       await load(); route(); toast('تم تسجيل الدخول');
+    } else if (f.id === 'account') {
+      const { password, ...info } = d;
+      const { data, error } = await db.auth.signUp({ email: info.email, password });
+      if (error) return toast(error.code === 'user_already_exists' ? 'هذا الإيميل مسجل، استخدم «دخول»' : 'تعذّر إنشاء الحساب، جرب كلمة مرور أقوى');
+      if (!data.session) return toast('التسجيل غير مفعّل حالياً');
+      me = data.user.id;
+      await run(db.from('profiles').upsert({ id: me, ...info }));
+      await load(); route(); toast('تم إنشاء حسابك');
     } else if (f.id === 'contact') {
       if (!profile) { location.hash = 'login'; return toast('سجل دخولك أول'); }
       await run(db.from('messages').insert({ ad_id: id, body: d.msg.trim() }));
@@ -219,7 +232,7 @@ app.addEventListener('click', async e => {
   const { cat, act, id } = b.dataset;
   if (cat) { filters.cat = filters.cat === cat ? '' : cat; home(); }
   if (act === 'reset') { Object.assign(filters, {q:'',cat:'',city:'',type:'',sort:'new'}); home(); }
-  if (act === 'logout' && confirm('بعد الخروج ما تقدر تعدل إعلاناتك السابقة. متأكد؟')) {
+  if (act === 'logout' && confirm('تبغى تسجل خروج؟')) {
     await db.auth.signOut(); await load(); route();
   }
   if (act === 'del' && confirm('تحذف الإعلان نهائياً؟')) {
