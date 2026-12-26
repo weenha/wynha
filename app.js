@@ -124,15 +124,28 @@ function mine() {
     ${a.messages.map(m => `<p class="note">رسالة: ${esc(m)}</p>`).join('')}</div>`).join('') || '<div class="empty">ما عندك إعلانات بعد. <a class="btn" href="#new">أضف إعلانك الأول</a></div>'}</div>`;
 }
 
+function account() {
+  const u = store.read('user', null);
+  app.innerHTML = u ? `<div class="form"><h1>هلا ${esc(u.first)} ${esc(u.last)}</h1><p>${esc(u.email)}</p><button class="btn red" data-act="logout">تسجيل الخروج</button></div>`
+  : `<form id="account" class="form"><h1>تسجيل الدخول</h1>
+    <label>الاسم<input name="first" required maxlength="30" autocomplete="given-name"></label>
+    <label>اسم العائلة<input name="last" required maxlength="30" autocomplete="family-name"></label>
+    <label>الإيميل<input name="email" type="email" required autocomplete="email"></label>
+    <button class="btn">تسجيل</button></form>`;
+}
+
 function route() {
   const [page, arg] = location.hash.slice(1).split('-');
   const a = ads.find(x => x.id === arg);
-  if (page === 'ad' && a) detail(a);
+  const user = store.read('user', null);
+  document.getElementById('userLink').textContent = user ? user.first : 'تسجيل الدخول';
+  if (page === 'login' || (page === 'new' && !user)) account();
+  else if (page === 'ad' && a) detail(a);
   else if (page === 'edit' && a?.mine) form(a.type, a);
   else if (page === 'new') form(arg || 'lost');
   else if (page === 'mine') mine();
   else home();
-  const current = ['mine', 'new'].includes(page) ? page : page === '' || page === 'home' ? 'home' : '';
+  const current = ['mine', 'new', 'login'].includes(page) ? page : page === '' || page === 'home' ? 'home' : '';
   document.querySelectorAll('nav a').forEach(l => l.toggleAttribute('aria-current', l.hash === '#' + current));
   scrollTo(0, 0);
 }
@@ -148,11 +161,16 @@ async function shrink(file) {
 app.addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target, d = Object.fromEntries(new FormData(f)), old = ads.find(a => a.id === f.dataset.id);
+  if (f.id === 'account') {
+    if (!store.write('user', d)) return;
+    if (location.hash.startsWith('#new')) route(); else location.hash = 'home';
+    return toast('تم تسجيل الدخول');
+  }
   const error = unsafe([d.msg, d.title, d.desc, d.area].filter(Boolean).join(' | '));
   if (error) return toast(error);
   if (f.id === 'contact') {
     old.messages.push(d.msg.trim());
-    if (store.write('ads', ads)) { f.reset(); toast('حُفظت رسالتك (تجريبياً على هذا الجهاز)'); }
+    if (store.write('ads', ads)) { f.reset(); toast('حُفظت رسالتك على هذا الجهاز ولم تُرسل بعد'); }
     return;
   }
   const pad = n => String(n).padStart(2, '0');
@@ -181,6 +199,7 @@ app.addEventListener('click', e => {
   if (!b) return;
   const {cat, act, id} = b.dataset;
   if (cat) { filters.cat = filters.cat === cat ? '' : cat; home(); }
+  if (act === 'logout') { try { localStorage.removeItem('wynha_user'); } catch {} route(); }
   if (act === 'reset') { Object.assign(filters, {q:'',cat:'',city:'',type:'',sort:'new'}); home(); }
   if (act === 'del' && confirm('تحذف الإعلان نهائياً؟')) {
     ads = ads.filter(a => a.id !== id); store.write('ads', ads);
@@ -188,11 +207,11 @@ app.addEventListener('click', e => {
   }
   if (act === 'report') {
     const reason = prompt('ما سبب البلاغ؟');
-    if (reason?.trim()) { store.write('reports', [...store.read('reports', []), {id, reason, date:Date.now()}]); toast('سُجّل البلاغ (تجريبياً)'); }
+    if (reason?.trim()) { store.write('reports', [...store.read('reports', []), {id, reason, date:Date.now()}]); toast('حُفظ البلاغ على هذا الجهاز'); }
   }
 });
 
-// حفظ البيانات التجريبية لتقرأها صفحة الإدارة، ومتابعة ما تحذفه
+// حفظ البيانات لتقرأها صفحة الإدارة، ومتابعة ما تحذفه
 store.write('ads', ads);
 addEventListener('storage', () => { ads = store.read('ads', ads); });
 addEventListener('hashchange', route);
