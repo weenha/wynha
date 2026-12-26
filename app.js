@@ -90,6 +90,7 @@ function detail(a) {
     <form id="contact" class="form" data-id="${a.id}">
       <label>رسالتك لصاحب الإعلان<textarea name="msg" required maxlength="400" placeholder="صف علامة تثبت معرفتك بالغرض"></textarea></label>
       <button class="btn sky">تواصل مع صاحب الإعلان</button>
+      <small>تنبيه: لا تحوّل أي مبلغ لاستلام غرضك، وسلّم واستلم في مكان عام.</small>
     </form>
     <p><button class="btn ghost" data-act="report" data-id="${a.id}">الإبلاغ عن إعلان مخالف</button></p>`}
   </div></div>`;
@@ -146,7 +147,19 @@ function account() {
     <label>اسم العائلة<input name="last" required maxlength="30" autocomplete="family-name"></label>
     <label>الإيميل<input name="email" type="email" required maxlength="100" autocomplete="email"></label>
     <label>كلمة المرور (8 خانات على الأقل)<input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
-    <button class="btn sky">إنشاء حساب</button></form>`;
+    <button class="btn sky">إنشاء حساب</button>
+    <a href="#privacy">بإنشاء الحساب أنت توافق على سياسة الخصوصية</a></form>`;
+}
+
+function privacy() {
+  const parts = [
+    ['وش نجمع', 'الاسم واسم العائلة والإيميل وكلمة المرور (تُحفظ مشفرة)، وما تنشره من إعلانات وصور ورسائل وبلاغات.'],
+    ['مين يشوفها', 'الإعلانات وصورها عامة للجميع. الرسالة تظهر لمرسلها وصاحب الإعلان. البلاغات يشوفها المشرفون، والاسم والإيميل يشوفهم مدير الموقع. ومدير الموقع يقدر تقنياً يطلع على كل البيانات.'],
+    ['ليه نجمعها', 'لتشغيل حسابك وإعلاناتك والتواصل بين المستخدمين ومنع الإساءة. ما نبيعها.'],
+    ['وين تُحفظ', 'لدى مزود الخدمة Supabase على خوادم في أيرلندا، أي خارج السعودية.'],
+    ['حذف بياناتك', 'تقدر تحذف إعلاناتك بنفسك. ولحذف حسابك وبياناتك راسلنا على: <a href="mailto:idv96433@gmail.com">idv96433@gmail.com</a>']
+  ];
+  app.innerHTML = `<div class="form"><h1>سياسة الخصوصية</h1>${parts.map(([t, p]) => `<div><h3>${t}</h3><p>${p}</p></div>`).join('')}</div>`;
 }
 
 function route() {
@@ -154,13 +167,14 @@ function route() {
   const page = cut < 0 ? hash : hash.slice(0, cut), arg = cut < 0 ? '' : hash.slice(cut + 1);
   const a = ads.find(x => x.id === arg);
   document.getElementById('userLink').textContent = profile ? profile.first : 'تسجيل الدخول';
-  if (page === 'login' || (page === 'new' && !profile)) account();
+  if (page === 'privacy') privacy();
+  else if (page === 'login' || (page === 'new' && !profile)) account();
   else if (page === 'ad' && a) detail(a);
   else if (page === 'edit' && a?.mine) form(a.type, a);
   else if (page === 'new') form(arg || 'lost');
   else if (page === 'mine') mine();
   else home();
-  const current = ['mine', 'new', 'login'].includes(page) ? page : page === '' || page === 'home' ? 'home' : '';
+  const current = ['mine', 'new', 'login', 'privacy'].includes(page) ? page : page === '' || page === 'home' ? 'home' : '';
   document.querySelectorAll('nav a').forEach(l => l.toggleAttribute('aria-current', l.hash === '#' + current));
   scrollTo(0, 0);
 }
