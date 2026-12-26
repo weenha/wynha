@@ -24,79 +24,86 @@
     </form>
     <section id="panel" hidden>
       <div class="row"><span id="tabs" class="row"></span><button class="btn ghost" id="logout">تسجيل الخروج</button></div>
-      <p class="note">تظهر هنا بيانات هذا المتصفح فقط.</p>
       <div class="grid" id="items"></div>
     </section>
   </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+  <script src="config.js"></script>
   <script>
-    const read = k => { try { return JSON.parse(localStorage.getItem('wynha_' + k)) ?? []; } catch { return []; } };
-    const write = (k, v) => { try { localStorage.setItem('wynha_' + k, JSON.stringify(v)); } catch { alert('تعذّر الحفظ'); } };
+    // جلسة منفصلة عن جلسة الزائر في الموقع
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storageKey: 'wynha-admin' } });
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
     const $ = id => document.getElementById(id);
-    // الأول له تحكم كامل، والثاني للبلاغات فقط
-    const USERS = { 'ecde481badf2113f6bdb44a2c90bb64bf9ae8fcc9fd3b3ad1f69fbb382f5533e': 'owner', 'e3dfdcea09048519132067f731415cd458d30b65c76ffa30074bbb3a62c1aa2e': 'staff' };
-    let role = sessionStorage.getItem('wynha_admin'), tab = 'open';
+    let role = null, tab = 'open';
 
-    function show() {
+    async function run(q) {
+      const { data, error } = await q;
+      if (error) { alert('تعذّر تنفيذ الطلب: ' + error.message); throw error; }
+      return data;
+    }
+
+    async function show() {
       $('login').hidden = !!role; $('panel').hidden = !role;
       if (!role) return;
-      const reports = read('reports'), ads = read('ads');
+      const reports = await run(db.from('reports').select('*').order('created_at', { ascending: false }));
+      const ads = await run(db.from('ads').select('id,title,desc,city,area').order('created_at', { ascending: false }));
+      const users = role === 'owner' ? await run(db.from('profiles').select('*')) : [];
       const tabs = [['open', 'غير المنفذة', reports.filter(r => !r.done).length], ['done', 'المنفذة', reports.filter(r => r.done).length]];
-      if (role === 'owner') tabs.push(['ads', 'كل الإعلانات', ads.length]);
-      $('tabs').innerHTML = tabs.map(([k, t, n]) => `<button class="btn ${k === tab ? '' : 'ghost'}" data-tab="${k}">${t} (${n})</button>`).join('');
-      const html = tab === 'ads' ? ads.map(a => `<form class="card body form" data-ad="${esc(a.id)}">
+      if (role === 'owner') tabs.push(['ads', 'كل الإعلانات', ads.length], ['users', 'المسجلين', users.length]);
+      $('tabs').innerHTML = tabs.map(([k, t, n]) => `<button class="btn ${k === tab ? '' : 'ghost'}" data-tab="${k}">${t} (${n})</button>`).join('') + '<button class="btn sky" data-tab="">تحديث</button>';
+      let html;
+      if (tab === 'users') html = users.map(u => `<div class="card body"><h3>${esc(u.first)} ${esc(u.last)}</h3><p>${esc(u.email)}</p></div>`);
+      else if (tab === 'ads') html = ads.map(a => `<form class="card body form" data-ad="${a.id}">
           <label>العنوان<input name="title" required maxlength="60" value="${esc(a.title)}"></label>
           <label>الوصف<textarea name="desc" required maxlength="600">${esc(a.desc)}</textarea></label>
           <small>${esc(a.city)}، ${esc(a.area)}</small>
-          <button class="btn">حفظ</button><button type="button" class="btn red" data-del="${esc(a.id)}">حذف الإعلان</button>
-        </form>`) : reports.map((r, i) => {
-          if (!!r.done !== (tab === 'done')) return '';
-          const a = ads.find(x => x.id === r.id);
-          return `<form class="card body form" data-i="${i}">
-            <h3>${a ? esc(a.title) : 'إعلان محذوف'}</h3><p>سبب البلاغ: ${esc(r.reason)}</p>
-            <label>ردك<textarea name="reply" required maxlength="400">${esc(r.reply)}</textarea></label>
-            <button class="btn sky">حفظ الرد</button>
-            <button type="button" class="btn" data-done="${i}">${r.done ? 'إرجاع لغير المنفذة' : 'تم التنفيذ'}</button>
-            ${a ? `<a class="btn ghost" href="index.html#ad-${esc(a.id)}">عرض الإعلان</a>` : ''}
-            ${a && role === 'owner' ? `<button type="button" class="btn red" data-del="${esc(a.id)}">حذف الإعلان</button>` : ''}
-          </form>`;
-        });
+          <button class="btn">حفظ</button><button type="button" class="btn red" data-del="${a.id}">حذف الإعلان</button>
+        </form>`);
+      else html = reports.filter(r => r.done === (tab === 'done')).map(r => `<form class="card body form" data-report="${r.id}">
+          <h3>${esc(r.ad_title)}${r.ad_id ? '' : ' (محذوف)'}</h3><p>سبب البلاغ: ${esc(r.reason)}</p>
+          <label>ردك<textarea name="reply" required maxlength="400">${esc(r.reply)}</textarea></label>
+          <button class="btn sky">حفظ الرد</button>
+          <button type="button" class="btn" data-done="${r.id}">${r.done ? 'إرجاع لغير المنفذة' : 'تم التنفيذ'}</button>
+          ${r.ad_id ? `<a class="btn ghost" href="index.html#ad-${r.ad_id}">عرض الإعلان</a>` : ''}
+          ${r.ad_id && role === 'owner' ? `<button type="button" class="btn red" data-del="${r.ad_id}">حذف الإعلان</button>` : ''}
+        </form>`);
       $('items').innerHTML = html.join('') || '<div class="empty">ما فيه شي هنا.</div>';
     }
 
-    $('panel').addEventListener('click', e => {
+    $('panel').addEventListener('click', async e => {
       const b = e.target.closest('button');
       if (!b) return;
       const { tab: t, done, del } = b.dataset;
-      if (b.id === 'logout') { sessionStorage.removeItem('wynha_admin'); role = null; tab = 'open'; }
+      if (b.id === 'logout') { await db.auth.signOut(); role = null; tab = 'open'; return show(); }
       if (t) tab = t;
-      if (done) { const r = read('reports'); r[done].done = !r[done].done; write('reports', r); }
-      if (del && role === 'owner' && confirm('تحذف الإعلان نهائياً؟')) {
-        write('ads', read('ads').filter(a => a.id !== del));
-        write('reports', read('reports').map(r => r.id === del ? { ...r, done: true } : r));
-      }
-      if (t || done || del || b.id === 'logout') show();
+      if (done) await run(db.from('reports').update({ done: tab !== 'done' }).eq('id', done));
+      if (del && confirm('تحذف الإعلان نهائياً؟')) await run(db.from('ads').delete().eq('id', del));
+      if (t !== undefined || done || del) show();
     });
 
-    $('panel').addEventListener('submit', e => {
+    $('panel').addEventListener('submit', async e => {
       e.preventDefault();
       const f = e.target, d = Object.fromEntries(new FormData(f));
-      if (f.dataset.ad && role === 'owner') write('ads', read('ads').map(a => a.id === f.dataset.ad ? { ...a, ...d } : a));
-      if (f.dataset.i) { const r = read('reports'); r[f.dataset.i].reply = d.reply.trim(); write('reports', r); }
-      show(); alert('تم الحفظ');
+      if (f.dataset.ad) await run(db.from('ads').update(d).eq('id', f.dataset.ad));
+      if (f.dataset.report) await run(db.from('reports').update({ reply: d.reply.trim() }).eq('id', f.dataset.report));
+      alert('تم الحفظ'); show();
     });
+
+    async function enter() {
+      role = await run(db.rpc('my_role'));
+      if (!role) await db.auth.signOut();
+      show();
+    }
 
     $('login').addEventListener('submit', async e => {
       e.preventDefault();
-      const f = e.target, text = f.user.value.trim() + ':' + f.pass.value;
-      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-      role = USERS[[...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('')] || null;
-      $('err').textContent = role ? '' : 'الاسم أو كلمة المرور غير صحيحة';
-      if (role) { sessionStorage.setItem('wynha_admin', role); f.reset(); show(); }
+      const f = e.target;
+      const { error } = await db.auth.signInWithPassword({ email: f.user.value.trim().toLowerCase() + '@wynha.example.com', password: f.pass.value });
+      $('err').textContent = error ? 'الاسم أو كلمة المرور غير صحيحة' : '';
+      if (!error) { f.reset(); enter(); }
     });
 
-    addEventListener('storage', show);
-    show();
+    db.auth.getSession().then(({ data }) => data.session ? enter() : show());
   </script>
 </body>
 </html>

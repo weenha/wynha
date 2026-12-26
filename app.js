@@ -2,22 +2,28 @@ const CATS = {phone:['📱','جوالات'],wallet:['👛','محافظ'],keys:['
 const CITIES = ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الطائف','تبوك','أبها','بريدة','حائل','جازان','نجران','الأحساء','ينبع'];
 const TYPES = {lost:'مفقود',found:'موجود'};
 
-/* طبقة البيانات: استبدل هذه الدوال لاحقاً بطلبات إلى قاعدة بيانات */
-const store = {
-  read(k, d) { try { return JSON.parse(localStorage.getItem('wynha_' + k)) ?? d; } catch { return d; } },
-  write(k, v) { try { localStorage.setItem('wynha_' + k, JSON.stringify(v)); return true; } catch { toast('تعذّر الحفظ، جرّب صورة أصغر'); return false; } }
-};
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let ads = [], me = null, profile = null;
 
-const seed = [
-  ['lost','phone','آيفون أسود بغطاء شفاف','خلف الغطاء ملصق صغير. فقدته بعد صلاة المغرب.','الرياض','العليا','2026-12-24'],
-  ['found','keys','مفاتيح سيارة بميدالية جلد','وجدتها قرب مواقف الحديقة. صف الميدالية لاستلامها.','جدة','الروضة','2026-12-23'],
-  ['lost','wallet','محفظة جلدية بنية','فيها بطاقات شخصية، وأرجو ممن وجدها التواصل.','الدمام','الشاطئ','2026-12-21'],
-  ['found','audio','سماعات لاسلكية بيضاء','العلبة عليها خدش. وجدتها في مقهى.','الخبر','العقربية','2026-12-20'],
-  ['found','bag','حقيبة ظهر رمادية','فيها دفاتر دراسية. اذكر محتوياتها لاستلامها.','أبها','المنسك','2026-12-18'],
-  ['lost','watch','ساعة يد فضية','لها قيمة عائلية، مينا أزرق وسوار معدني.','مكة المكرمة','العزيزية','2026-12-15']
-].map(([type,cat,title,desc,city,area,date], i) => ({id:'demo' + i,type,cat,title,desc,city,area,date,img:'',mine:false,created:Date.parse(date),messages:[]}));
+/* ينفذ طلب قاعدة البيانات ويعرض الخطأ للمستخدم */
+async function run(query) {
+  const { data, error } = await query;
+  if (error) { toast(error.code === '23514' ? 'تأكد من البيانات، ولا تكتب أرقاماً طويلة أو روابط' : 'تعذّر تنفيذ الطلب'); throw error; }
+  return data;
+}
 
-let ads = store.read('ads', seed);
+async function load() {
+  me = (await db.auth.getSession()).data.session?.user.id || null;
+  profile = me ? await run(db.from('profiles').select('*').eq('id', me).maybeSingle()) : null;
+  ads = (await run(db.from('ads').select('*').order('created_at', { ascending: false })))
+    .map(a => ({ ...a, created: Date.parse(a.created_at), mine: a.user_id === me }));
+}
+
+async function signIn() {
+  if (me) return;
+  me = (await run(db.auth.signInAnonymously())).user.id;
+}
+
 const filters = {q:'',cat:'',city:'',type:'',sort:'new'};
 const app = document.getElementById('app');
 
@@ -116,30 +122,34 @@ function form(type, a = {}) {
   </form>`;
 }
 
-function mine() {
+async function mine() {
+  const msgs = me ? await run(db.from('messages').select('*').order('created_at')) : [];
+  const reports = me ? await run(db.from('reports').select('*').eq('reporter', me)) : [];
   const list = ads.filter(a => a.mine);
-  const replies = store.read('reports', []).filter(r => r.reply);
-  app.innerHTML = `${replies.length ? `<h2>ردود الإدارة على بلاغاتك</h2>${replies.map(r => `<p class="note">بلاغك: ${esc(r.reason)}<br>الرد: ${esc(r.reply)}</p>`).join('')}` : ''}<h1>إعلاناتي</h1><div class="grid">${list.map(a => `<div>${card(a)}
+  const sent = msgs.filter(m => m.sender === me);
+  app.innerHTML = `<h1>إعلاناتي</h1><div class="grid">${list.map(a => `<div>${card(a)}
     <div class="row"><a class="btn" href="#edit-${a.id}">تعديل</a><button class="btn red" data-act="del" data-id="${a.id}">حذف</button></div>
-    ${a.messages.map(m => `<p class="note">رسالة: ${esc(m)}</p>`).join('')}</div>`).join('') || '<div class="empty">ما عندك إعلانات بعد. <a class="btn" href="#new">أضف إعلانك الأول</a></div>'}</div>`;
+    ${msgs.filter(m => m.ad_id === a.id && m.sender !== me).map(m => `<form class="form note answer" data-id="${m.id}"><p>رسالة: ${esc(m.body)}</p>
+      <textarea name="reply" required maxlength="400" aria-label="ردك">${esc(m.reply)}</textarea><button class="btn sky">رد</button></form>`).join('')}</div>`).join('') || '<div class="empty">ما عندك إعلانات بعد. <a class="btn" href="#new">أضف إعلانك الأول</a></div>'}</div>
+    ${sent.length ? `<h2>رسائلي</h2>${sent.map(m => `<p class="note">رسالتك: ${esc(m.body)}<br>الرد: ${esc(m.reply || 'ما وصل رد بعد')}</p>`).join('')}` : ''}
+    ${reports.length ? `<h2>بلاغاتي</h2>${reports.map(r => `<p class="note">بلاغك: ${esc(r.reason)}<br>الرد: ${esc(r.reply || 'ما وصل رد بعد')}</p>`).join('')}` : ''}`;
 }
 
 function account() {
-  const u = store.read('user', null);
-  app.innerHTML = u ? `<div class="form"><h1>هلا ${esc(u.first)} ${esc(u.last)}</h1><p>${esc(u.email)}</p><button class="btn red" data-act="logout">تسجيل الخروج</button></div>`
+  app.innerHTML = profile ? `<div class="form"><h1>هلا ${esc(profile.first)} ${esc(profile.last)}</h1><p>${esc(profile.email)}</p><button class="btn red" data-act="logout">تسجيل الخروج</button></div>`
   : `<form id="account" class="form"><h1>تسجيل الدخول</h1>
     <label>الاسم<input name="first" required maxlength="30" autocomplete="given-name"></label>
     <label>اسم العائلة<input name="last" required maxlength="30" autocomplete="family-name"></label>
-    <label>الإيميل<input name="email" type="email" required autocomplete="email"></label>
+    <label>الإيميل<input name="email" type="email" required maxlength="100" autocomplete="email"></label>
     <button class="btn">تسجيل</button></form>`;
 }
 
 function route() {
-  const [page, arg] = location.hash.slice(1).split('-');
+  const hash = location.hash.slice(1), cut = hash.indexOf('-');
+  const page = cut < 0 ? hash : hash.slice(0, cut), arg = cut < 0 ? '' : hash.slice(cut + 1);
   const a = ads.find(x => x.id === arg);
-  const user = store.read('user', null);
-  document.getElementById('userLink').textContent = user ? user.first : 'تسجيل الدخول';
-  if (page === 'login' || (page === 'new' && !user)) account();
+  document.getElementById('userLink').textContent = profile ? profile.first : 'تسجيل الدخول';
+  if (page === 'login' || (page === 'new' && !profile)) account();
   else if (page === 'ad' && a) detail(a);
   else if (page === 'edit' && a?.mine) form(a.type, a);
   else if (page === 'new') form(arg || 'lost');
@@ -160,32 +170,41 @@ async function shrink(file) {
 
 app.addEventListener('submit', async e => {
   e.preventDefault();
-  const f = e.target, d = Object.fromEntries(new FormData(f)), old = ads.find(a => a.id === f.dataset.id);
-  if (f.id === 'account') {
-    if (!store.write('user', d)) return;
-    if (location.hash.startsWith('#new')) route(); else location.hash = 'home';
-    return toast('تم تسجيل الدخول');
+  const f = e.target, d = Object.fromEntries(new FormData(f)), id = f.dataset.id;
+  const btn = f.querySelector('button:not([type=button])');
+  if (f.id !== 'account') {
+    const error = unsafe([d.msg, d.reply, d.title, d.desc, d.area].filter(Boolean).join(' | '));
+    if (error) return toast(error);
   }
-  const error = unsafe([d.msg, d.title, d.desc, d.area].filter(Boolean).join(' | '));
-  if (error) return toast(error);
-  if (f.id === 'contact') {
-    old.messages.push(d.msg.trim());
-    if (store.write('ads', ads)) { f.reset(); toast('حُفظت رسالتك على هذا الجهاز ولم تُرسل بعد'); }
-    return;
-  }
-  const pad = n => String(n).padStart(2, '0');
-  d.date = `${d.year}-${pad(d.month)}-${pad(d.day)}`;
-  if (new Date(d.year, d.month - 1, d.day).getDate() !== Number(d.day)) return toast('هذا اليوم غير موجود في الشهر المختار');
-  if (d.date > today()) return toast('التاريخ لا يمكن أن يكون في المستقبل');
-  delete d.day; delete d.month; delete d.year;
-  let img = old?.img || '';
-  try { if (d.photo?.size) img = await shrink(d.photo); } catch { return toast('تعذّرت قراءة الصورة'); }
-  delete d.photo;
-  if (d.cat === 'docs') img = '';
-  const ad = {created:Date.now(), messages:[], ...old, ...d, id:old?.id || 'a' + Date.now(), img, mine:true};
-  const next = old ? ads.map(a => a === old ? ad : a) : [ad, ...ads];
-  if (!store.write('ads', next)) return;
-  ads = next; location.hash = 'ad-' + ad.id; toast(old ? 'حُفظت التعديلات' : 'نُشر الإعلان');
+  btn.disabled = true;
+  try {
+    if (f.id === 'account') {
+      await signIn();
+      await run(db.from('profiles').upsert({ id: me, ...d }));
+      await load(); route(); toast('تم تسجيل الدخول');
+    } else if (f.id === 'contact') {
+      if (!profile) { location.hash = 'login'; return toast('سجل دخولك أول'); }
+      await run(db.from('messages').insert({ ad_id: id, body: d.msg.trim() }));
+      f.reset(); toast('وصلت رسالتك. تلقى الرد في «إعلاناتي»');
+    } else if (f.classList.contains('answer')) {
+      await run(db.from('messages').update({ reply: d.reply.trim() }).eq('id', id));
+      toast('وصل ردك');
+    } else {
+      const old = ads.find(a => a.id === id);
+      const pad = n => String(n).padStart(2, '0');
+      d.date = `${d.year}-${pad(d.month)}-${pad(d.day)}`;
+      if (new Date(d.year, d.month - 1, d.day).getDate() !== Number(d.day)) return toast('هذا اليوم غير موجود في الشهر المختار');
+      if (d.date > today()) return toast('التاريخ لا يمكن أن يكون في المستقبل');
+      delete d.day; delete d.month; delete d.year;
+      let img = old?.img || '';
+      if (d.photo?.size) img = await shrink(d.photo);
+      delete d.photo;
+      const row = { ...d, img: d.cat === 'docs' ? '' : img };
+      const saved = await run((old ? db.from('ads').update(row).eq('id', id) : db.from('ads').insert(row)).select('id').single());
+      await load(); location.hash = 'ad-' + saved.id; toast(old ? 'حُفظت التعديلات' : 'نُشر الإعلان');
+    }
+  } catch (err) { console.error(err); }
+  finally { btn.disabled = false; }
 });
 
 app.addEventListener('input', e => {
@@ -194,25 +213,28 @@ app.addEventListener('input', e => {
   if (e.target.name === 'cat') document.getElementById('imgBox').hidden = e.target.value === 'docs';
 });
 
-app.addEventListener('click', e => {
+app.addEventListener('click', async e => {
   const b = e.target.closest('button');
   if (!b) return;
-  const {cat, act, id} = b.dataset;
+  const { cat, act, id } = b.dataset;
   if (cat) { filters.cat = filters.cat === cat ? '' : cat; home(); }
-  if (act === 'logout') { try { localStorage.removeItem('wynha_user'); } catch {} route(); }
   if (act === 'reset') { Object.assign(filters, {q:'',cat:'',city:'',type:'',sort:'new'}); home(); }
+  if (act === 'logout' && confirm('بعد الخروج ما تقدر تعدل إعلاناتك السابقة. متأكد؟')) {
+    await db.auth.signOut(); await load(); route();
+  }
   if (act === 'del' && confirm('تحذف الإعلان نهائياً؟')) {
-    ads = ads.filter(a => a.id !== id); store.write('ads', ads);
-    location.hash = 'mine'; route(); toast('حُذف الإعلان');
+    await run(db.from('ads').delete().eq('id', id));
+    await load(); location.hash = 'mine'; route(); toast('حُذف الإعلان');
   }
   if (act === 'report') {
-    const reason = prompt('ما سبب البلاغ؟');
-    if (reason?.trim()) { store.write('reports', [...store.read('reports', []), {id, reason, date:Date.now()}]); toast('حُفظ البلاغ على هذا الجهاز'); }
+    const reason = prompt('ما سبب البلاغ؟')?.trim();
+    if (!reason) return;
+    await signIn();
+    await run(db.from('reports').insert({ ad_id: id, ad_title: ads.find(a => a.id === id).title, reason: reason.slice(0, 400) }));
+    toast('وصل البلاغ للإدارة');
   }
 });
 
-// حفظ البيانات لتقرأها صفحة الإدارة، ومتابعة ما تحذفه
-store.write('ads', ads);
-addEventListener('storage', () => { ads = store.read('ads', ads); });
 addEventListener('hashchange', route);
-route();
+app.innerHTML = '<div class="empty">جاري التحميل...</div>';
+load().then(route).catch(err => { console.error(err); app.innerHTML = '<div class="empty">تعذّر الاتصال. حدّث الصفحة بعد قليل.</div>'; });
