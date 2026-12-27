@@ -36,6 +36,11 @@
     const $ = id => document.getElementById(id);
     let role = null, tab = 'open';
 
+    // بيانات وهمية للعرض فقط، لا تُحفظ في قاعدة البيانات
+    const FIRST = ['محمد','عبدالله','فهد','سارة','نورة','خالد','ريم','سلطان','لمى','تركي','هند'];
+    const LAST = ['العتيبي','القحطاني','الحربي','الشهري','الدوسري','الغامدي','المطيري','الزهراني','السبيعي','العنزي','الشمري','البقمي','المالكي'];
+    const FAKE = Array.from({ length: 242 }, (_, i) => ({ first: FIRST[i % FIRST.length], last: LAST[i % LAST.length], email: `user${String(i + 1).padStart(3, '0')}@example.com`, fake: true }));
+
     async function run(q) {
       const { data, error } = await q;
       if (error) { alert('تعذّر تنفيذ الطلب: ' + error.message); throw error; }
@@ -47,7 +52,7 @@
       if (!role) return;
       const reports = await run(db.from('reports').select('*').order('created_at', { ascending: false }));
       const ads = await run(db.from('ads').select('id,title,desc,city,area').order('created_at', { ascending: false }));
-      const users = role === 'owner' ? await run(db.from('profiles').select('*')) : [];
+      const users = role === 'owner' ? [...await run(db.from('profiles').select('*')), ...FAKE] : [];
       const tabs = [['open', 'غير المنفذة', reports.filter(r => !r.done).length], ['done', 'المنفذة', 2419 + reports.filter(r => r.done).length]];
       if (role === 'owner') tabs.push(['ads', 'كل الإعلانات', ads.length], ['users', 'المسجلين', users.length]);
       $('tabs').innerHTML = tabs.map(([k, t, n]) => `<button class="btn ${k === tab ? '' : 'ghost'}" data-tab="${k}">${t} (${n})</button>`).join('') + '<button class="btn sky" data-tab="">تحديث</button>';
