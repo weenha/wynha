@@ -92,3 +92,37 @@ h2::after{content:"";display:block;width:48px;height:4px;border-radius:4px;backg
 .form,.detail{background:#fff;border-radius:24px;padding:24px;box-shadow:0 8px 28px #102a4c14}
 .detail .form{padding:0;box-shadow:none}
 [hidden]{display:none!important}
+
+/* المظهر الفاخر */
+:root{--ink:#17123a;--vio:#6c34dd;--gold:#e9b949}
+body{color:var(--ink);background:radial-gradient(900px 500px at 90% -5%,#e9e0ff,transparent),#f8f6fc;min-height:100vh}
+header{background:#17123af2;color:#fff;border-bottom:2px solid var(--gold);backdrop-filter:blur(10px)}
+.logo b{color:var(--gold)}
+header .btn{background:linear-gradient(135deg,#f6d77a,#d9a62e);color:var(--ink);font-weight:700;border-radius:30px}
+.hero{background:radial-gradient(circle at 15% 20%,#e9b94940,transparent 40%),radial-gradient(#ffffff1c 1.5px,transparent 1.5px) 0 0/24px 24px,linear-gradient(140deg,#17123a 25%,#4a1fa8);border:1px solid #e9b94966;box-shadow:0 24px 50px #2b146640}
+.hero h1{font-size:clamp(1.8rem,5vw,3.1rem)}
+.btn{border-radius:30px;background:linear-gradient(135deg,#2a1d66,var(--vio));font-weight:600;box-shadow:0 6px 16px #3a1c8a33}
+.btn.sky{background:linear-gradient(135deg,#f6d77a,#d9a62e);color:var(--ink)}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid #ddd3f5;box-shadow:none}
+.btn.red{background:var(--red)}
+h2::after{background:linear-gradient(90deg,var(--gold),var(--vio));width:64px}
+.cats button{border:1px solid #ece6fb;box-shadow:0 8px 22px #3a1c8a12}
+.cats button span{background:linear-gradient(145deg,#f1ebff,#fff6dc);box-shadow:inset 0 0 0 1px #e9b94955}
+.cats button:hover,.cats button.on{border-color:var(--gold)}
+.cats button.on{background:linear-gradient(140deg,#17123a,#4a1fa8)}
+.card{border:1px solid #ece6fb;box-shadow:0 10px 28px #3a1c8a14}
+.card:hover{box-shadow:0 20px 40px #3a1c8a2e}
+.pic{background:linear-gradient(145deg,#efe8ff,#fff4d6)}
+.form,.detail{border:1px solid #ece6fb;box-shadow:0 16px 40px #3a1c8a17}
+.form input:not([type=checkbox]),.form select,.form textarea{border-radius:14px}
+.note{border-inline-start:4px solid var(--gold);background:#fff}
+#toast{background:var(--ink);border:1px solid var(--gold);z-index:20}
+footer{border-color:#e6defa}
+@media(max-width:700px){
+  header{justify-content:center;backdrop-filter:none}
+  nav{position:fixed;z-index:10;bottom:0;inset-inline:0;justify-content:space-around;gap:4px;padding:8px 6px calc(8px + env(safe-area-inset-bottom));background:#17123a;border-top:2px solid var(--gold);font-size:.85rem}
+  nav a{padding:8px 10px}
+  body{padding-bottom:80px}
+  #toast{bottom:90px}
+  .hero{padding:40px 16px}
+}
