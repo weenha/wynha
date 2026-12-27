@@ -131,3 +131,4 @@ footer{border-color:#e6defa}
 .cats button span{position:relative;width:96px;height:96px;overflow:hidden}
 .cats button span img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #noRes{scroll-margin:110px}
+.warn{background:#fdecea;color:#a3271b;border:1px solid #f3b7b0;border-radius:12px;padding:10px;font-weight:600}
