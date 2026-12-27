@@ -69,7 +69,7 @@ function home() {
     <div class="row"><a class="btn sky" href="#new-lost">أبلغ عن شيء مفقود</a><a class="btn ghost" href="#new-found">أبلغ عن شيء وجدته</a></div>
   </section>
   <h2>التصنيفات</h2>
-  <div class="cats">${Object.entries(CATS).map(([k,v]) => `<button data-cat="${k}" class="${filters.cat === k ? 'on' : ''}"><span>${v[0]}</span>${v[1]}</button>`).join('')}</div>
+  <div class="cats">${Object.entries(CATS).map(([k,v]) => `<button data-cat="${k}" class="${filters.cat === k ? 'on' : ''}"><span>${v[0]}<img src="cat-${k}.jpg" alt="" onerror="this.remove()"></span>${v[1]}</button>`).join('')}</div>
   <h2>أحدث الإعلانات</h2>
   <div class="row">
     <select data-f="type" aria-label="النوع">${opts(Object.entries(TYPES), filters.type, 'كل الأنواع')}</select>
