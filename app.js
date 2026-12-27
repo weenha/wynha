@@ -3,7 +3,19 @@ const CITIES = ['الرياض','جدة','مكة المكرمة','المدينة 
 const TYPES = {lost:'مفقود',found:'موجود'};
 
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-let ads = [], me = null, profile = null;
+let ads = [], me = null, profile = null, visitors = null;
+
+/* يعد كل متصفح مرة واحدة */
+async function countVisit() {
+  let seen = false;
+  try { seen = !!localStorage.getItem('wynha_seen'); } catch {}
+  const { data, error } = await db.rpc('visit', { is_new: !seen });
+  if (error) return;
+  visitors = data;
+  try { localStorage.setItem('wynha_seen', '1'); } catch {}
+  const el = document.getElementById('visitors');
+  if (el) { el.textContent = '👁 عدد الزوار: ' + data; el.hidden = false; }
+}
 
 /* ينفذ طلب قاعدة البيانات ويعرض الخطأ للمستخدم */
 async function run(query) {
@@ -69,6 +81,7 @@ function home() {
   <section class="hero"><h1>ضاع منك شيء؟ خلّنا نساعدك تلقاه</h1>
     <input data-f="q" type="search" placeholder="ابحث: آيفون، محفظة، مفاتيح..." aria-label="بحث" value="${esc(filters.q)}">
     <div id="noRes" role="status"></div>
+    <p id="visitors" ${visitors === null ? 'hidden' : ''}>👁 عدد الزوار: ${visitors}</p>
     <div class="row"><a class="btn sky" href="#new-lost">أبلغ عن شيء مفقود</a><a class="btn ghost" href="#new-found">أبلغ عن شيء وجدته</a></div>
   </section>
   <h2>التصنيفات</h2>
@@ -281,4 +294,5 @@ app.addEventListener('click', async e => {
 
 addEventListener('hashchange', route);
 app.innerHTML = '<div class="empty">جاري التحميل...</div>';
+countVisit().catch(console.error);
 load().then(route).catch(err => { console.error(err); app.innerHTML = '<div class="empty">تعذّر الاتصال. حدّث الصفحة بعد قليل.</div>'; });
