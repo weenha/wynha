@@ -56,9 +56,12 @@ function results() {
   const list = ads.filter(a => (!q || (a.title + ' ' + a.desc + ' ' + a.area).includes(q)) && ['cat','city','type'].every(k => !filters[k] || a[k] === filters[k]))
     .sort((a,b) => (b.created - a.created) * (filters.sort === 'new' ? 1 : -1));
   const none = list.length ? '' : `<div class="empty">ما لقينا إعلاناً مطابقاً. غيّر البحث أو <a class="btn sky" href="#new-lost">أبلغ عن غرضك</a></div>`;
-  // عند البحث تظهر الرسالة تحت مربع البحث، ومع الفلاتر وحدها تبقى مكان الإعلانات
-  document.getElementById('noRes').innerHTML = q ? none : '';
-  document.getElementById('list').innerHTML = list.map(card).join('') || (q ? '' : none);
+  // مع أي بحث أو فلتر تظهر الرسالة تحت مربع البحث
+  const searching = q || filters.cat || filters.city || filters.type;
+  const box = document.getElementById('noRes');
+  box.innerHTML = searching ? none : '';
+  document.getElementById('list').innerHTML = list.map(card).join('') || (searching ? '' : '<div class="empty">ما فيه إعلانات بعد. <a class="btn sky" href="#new">أضف أول إعلان</a></div>');
+  if (searching && none) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 function home() {
