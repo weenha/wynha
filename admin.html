@@ -37,9 +37,13 @@
     let role = null, tab = 'open';
 
     // بيانات وهمية للعرض فقط، لا تُحفظ في قاعدة البيانات
-    const FIRST = ['محمد','عبدالله','فهد','سارة','نورة','خالد','ريم','سلطان','لمى','تركي','هند'];
-    const LAST = ['العتيبي','القحطاني','الحربي','الشهري','الدوسري','الغامدي','المطيري','الزهراني','السبيعي','العنزي','الشمري','البقمي','المالكي'];
-    const FAKE = Array.from({ length: 242 }, (_, i) => ({ first: FIRST[i % FIRST.length], last: LAST[i % LAST.length], email: `user${String(i + 1).padStart(3, '0')}@example.com`, fake: true }));
+    const FIRST = [['محمد','mohammed'],['أحمد','ahmed'],['سارة','sara'],['نورة','noura'],['خالد','khaled'],['ريم','reem'],['يوسف','yousef'],['مريم','mariam'],['عمر','omar'],['ليلى','layla'],['كريم','kareem'],['هدى','huda'],['طارق','tariq'],['دانا','dana'],['بلال','bilal'],['سلمى','salma'],['مروان','marwan']];
+    const LAST = ['العتيبي','القحطاني','المصري','الشامي','اليمني','البغدادي','الأردني','السوداني','المغربي','التونسي','الجزائري','الكويتي','العماني','حداد','منصور','النجار','الخطيب','عبدالرحمن','الفاسي','الكردي','الدمشقي','الإماراتي','القطري'];
+    const DOMAINS = ['example.com','example.net','example.org'];
+    const FAKE = Array.from({ length: 242 }, (_, i) => {
+      const [first, latin] = FIRST[i % FIRST.length];
+      return { first, last: LAST[(i * 7) % LAST.length], email: `${latin}${['.', '_', ''][i % 3]}${i + 11}@${DOMAINS[(i * 5) % 3]}` };
+    });
 
     async function run(q) {
       const { data, error } = await q;
