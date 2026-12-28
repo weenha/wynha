@@ -184,3 +184,12 @@ footer{border-color:#d4a53744}
 .empty{color:#f4ead0}
 .hero .empty{color:#102a4c}
 .hero .empty .btn{background:linear-gradient(135deg,var(--g1),var(--g2))}
+
+/* الصور المتعددة والتنبيه */
+.thumbs{display:flex;gap:8px;margin-top:10px}
+.thumbs button{width:72px;height:72px;padding:0;border:2px solid var(--g2);border-radius:12px;overflow:hidden;cursor:pointer;background:none}
+.thumbs img{width:100%;height:100%;object-fit:cover}
+.extra{margin-top:14px}
+.btn.wa,.btn:not(.sky):not(.ghost):not(.red).wa{background:#1f8f4e;color:#fff}
+nav a[data-n]::after{content:attr(data-n);display:inline-block;min-width:20px;margin-inline-start:6px;border-radius:20px;background:#e5483b;color:#fff;font-size:.75rem;text-align:center}
+.returned{margin-top:14px;color:var(--g1);font-weight:600}

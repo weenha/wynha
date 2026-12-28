@@ -27,7 +27,11 @@ async function run(query) {
 async function load() {
   me = (await db.auth.getSession()).data.session?.user.id || null;
   profile = me ? await run(db.from('profiles').select('*').eq('id', me).maybeSingle()) : null;
-  ads = (await run(db.from('ads').select('*').order('created_at', { ascending: false })))
+  const list = cols => db.from('ads').select(cols).order('created_at', { ascending: false });
+  let res = await list('id,user_id,type,cat,title,desc,city,area,date,img,created_at,returned');
+  if (res.error) res = await list('*'); // قبل تشغيل features.sql
+  if (res.error) throw res.error;
+  ads = res.data
     .map(a => ({ ...a, created: Date.parse(a.created_at), mine: a.user_id === me }));
 }
 
@@ -46,7 +50,7 @@ const opts = (list, sel, first) => (first ? `<option value="">${first}</option>`
 const catOpts = (s, f) => opts(Object.entries(CATS).map(([k,v]) => [k,v[1]]), s, f);
 const cityOpts = (s, f) => opts(CITIES.map(c => [c,c]), s, f);
 const pic = a => `<div class="pic">${a.img ? `<img src="${esc(a.img)}" alt="${esc(a.title)}">` : CATS[a.cat][0]}</div>`;
-const tag = a => `<span class="tag ${a.type}">${TYPES[a.type]}</span>`;
+const tag = a => a.returned ? '<span class="tag found">رجع لصاحبه ✓</span>' : `<span class="tag ${a.type}">${TYPES[a.type]}</span>`;
 const card = a => `<a class="card" href="#ad-${a.id}">${pic(a)}<div class="body">${tag(a)}<h3>${esc(a.title)}</h3><small>${esc(a.city)}، ${esc(a.area)}</small><small>${fmt(a.created)}</small></div></a>`;
 
 /* يمنع الأرقام الطويلة (جوال، هوية، آيبان) والروابط وطلبات المال */
@@ -65,11 +69,11 @@ function toast(msg) {
 
 function results() {
   const q = filters.q.trim();
-  const list = ads.filter(a => (!q || (a.title + ' ' + a.desc + ' ' + a.area).includes(q)) && ['cat','city','type'].every(k => !filters[k] || a[k] === filters[k]))
+  const list = ads.filter(a => (!q || (a.title + ' ' + a.desc + ' ' + a.area).includes(q)) && ['cat','city','type','area'].every(k => !filters[k] || a[k] === filters[k]))
     .sort((a,b) => (b.created - a.created) * (filters.sort === 'new' ? 1 : -1));
   const none = list.length ? '' : `<div class="empty">ما لقينا إعلاناً مطابقاً. غيّر البحث أو <a class="btn sky" href="#new-lost">أبلغ عن غرضك</a></div>`;
   // مع أي بحث أو فلتر تظهر الرسالة تحت مربع البحث
-  const searching = q || filters.cat || filters.city || filters.type;
+  const searching = q || filters.cat || filters.city || filters.type || filters.area;
   const box = document.getElementById('noRes');
   box.innerHTML = searching ? none : '';
   document.getElementById('list').innerHTML = list.map(card).join('') || (searching ? '' : '<div class="empty">ما فيه إعلانات بعد. <a class="btn sky" href="#new">أضف أول إعلان</a></div>');
@@ -81,6 +85,7 @@ function home() {
   <section class="hero"><h1>ضاع منك شيء؟ خلّنا نساعدك تلقاه</h1>
     <input data-f="q" type="search" placeholder="ابحث: آيفون، محفظة، مفاتيح..." aria-label="بحث" value="${esc(filters.q)}">
     <div id="noRes" role="status"></div>
+    ${ads.some(a => a.returned) ? `<p class="returned">🤝 أغراض رجعت لأصحابها: ${ads.filter(a => a.returned).length}</p>` : ''}
     <p id="visitors" ${visitors === null ? 'hidden' : ''}>👁 عدد الزوار: ${visitors}</p>
     <div class="row"><a class="btn sky" href="#new-lost">أبلغ عن شيء مفقود</a><a class="btn ghost" href="#new-found">أبلغ عن شيء وجدته</a></div>
   </section>
@@ -90,6 +95,7 @@ function home() {
   <div class="row">
     <select data-f="type" aria-label="النوع">${opts(Object.entries(TYPES), filters.type, 'كل الأنواع')}</select>
     <select data-f="city" aria-label="المدينة">${cityOpts(filters.city, 'كل المدن')}</select>
+    <select data-f="area" aria-label="الحي">${opts([...new Set(ads.filter(a => !filters.city || a.city === filters.city).map(a => a.area))].map(v => [esc(v), esc(v)]), esc(filters.area), 'كل الأحياء')}</select>
     <select data-f="sort" aria-label="الترتيب">${opts([['new','الأحدث'],['old','الأقدم']], filters.sort)}</select>
     <button class="btn ghost" data-act="reset">مسح الفلاتر</button>
   </div>
@@ -129,7 +135,7 @@ function form(type, a = {}) {
     <label>نوع الإعلان<select name="type">${opts(Object.entries(TYPES), a.type || type)}</select></label>
     <label>تصنيف الغرض<select name="cat" required>${catOpts(a.cat, 'اختر')}</select></label>
     <label>وصف الغرض<textarea name="desc" required maxlength="600" rows="4">${esc(a.desc)}</textarea></label>
-    <label id="imgBox" ${a.cat === 'docs' ? 'hidden' : ''}>صورة الغرض (بدون وجوه أو هويات أو لوحات)<input type="file" name="photo" accept="image/*"></label>
+    <label id="imgBox" ${a.cat === 'docs' ? 'hidden' : ''}>صورة الغرض (بدون وجوه أو هويات أو لوحات)<input type="file" name="photo" accept="image/*" multiple><small>تقدر تختار حتى 4 صور</small></label>
     <label>المدينة<select name="city" required>${cityOpts(a.city, 'اختر')}</select></label>
     <label>الحي (لا تكتب العنوان الدقيق)<input name="area" required maxlength="30" value="${esc(a.area)}"></label>
     ${dateFields(a.date)}
@@ -144,7 +150,7 @@ async function mine() {
   const reports = me ? await run(db.from('reports').select('*').eq('reporter', me)) : [];
   const list = ads.filter(a => a.mine);
   const sent = msgs.filter(m => m.sender === me);
-  app.innerHTML = `<h1>إعلاناتي</h1><div class="grid">${list.map(a => `<div>${card(a)}
+  app.innerHTML = `<h1>إعلاناتي</h1><p><button class="btn ghost" data-act="notify">فعّل تنبيه الرسائل</button></p><div class="grid">${list.map(a => `<div>${card(a)}
     <div class="row"><a class="btn" href="#edit-${a.id}">تعديل</a><button class="btn red" data-act="del" data-id="${a.id}">حذف</button></div>
     ${msgs.filter(m => m.ad_id === a.id && m.sender !== me).map(m => `<form class="form note answer" data-id="${m.id}"><p>رسالة: ${esc(m.body)}</p>
       <textarea name="reply" required maxlength="400" aria-label="ردك">${esc(m.reply)}</textarea><button class="btn sky">رد</button></form>`).join('')}</div>`).join('') || '<div class="empty">ما عندك إعلانات بعد. <a class="btn" href="#new">أضف إعلانك الأول</a></div>'}</div>
@@ -195,6 +201,45 @@ function deletion() {
     <p>ما تقدر تدخل؟ أرسل طلب الحذف من إيميلك المسجل إلى <a href="mailto:idv96433@gmail.com">idv96433@gmail.com</a></p></div>`;
 }
 
+async function extras(a) {
+  const side = app.querySelector('.detail > div:last-child');
+  const url = location.href.split('#')[0] + '#ad-' + a.id;
+  const text = `${TYPES[a.type]}: ${a.title}، ${a.city} - ${a.area}\n${url}`;
+  side.insertAdjacentHTML('beforeend', `<div class="row extra"><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">مشاركة بواتساب</a>
+    ${a.mine ? `<button class="btn sky" data-act="returned" data-id="${a.id}">${a.returned ? 'إعادة فتح الإعلان' : 'رجع لصاحبه ✓'}</button>` : ''}</div>`);
+  if (a.returned) app.querySelector('#contact')?.replaceWith('الغرض رجع لصاحبه، والإعلان مقفل.');
+  const { data } = await db.from('ads').select('imgs').eq('id', a.id).maybeSingle();
+  const main = app.querySelector('.detail .pic');
+  if (!data?.imgs?.length || !main?.isConnected) return;
+  const wrap = document.createElement('div');
+  main.before(wrap); wrap.append(main);
+  wrap.insertAdjacentHTML('beforeend', `<div class="thumbs">${[a.img, ...data.imgs].map((src, i) => `<button data-src="${esc(src)}" aria-label="صورة ${i + 1}"><img src="${esc(src)}" alt=""></button>`).join('')}</div>`);
+}
+
+/* تنبيه الرسائل الجديدة أثناء فتح الموقع */
+let unread = 0;
+async function checkMessages(seenNow) {
+  const link = document.querySelector('nav a[href="#mine"]');
+  if (!me) { link.removeAttribute('data-n'); unread = 0; return; }
+  const { data } = await db.from('messages').select('ad_id,sender,created_at');
+  if (!data) return;
+  const incoming = data.filter(m => m.sender !== me && ads.some(a => a.id === m.ad_id && a.mine));
+  const key = 'wynha_seen_msgs_' + me;
+  let seen = '';
+  try {
+    if (seenNow) localStorage.setItem(key, incoming.map(m => m.created_at).sort().pop() || '');
+    seen = localStorage.getItem(key) || '';
+  } catch {}
+  const n = incoming.filter(m => m.created_at > seen).length;
+  if (n > unread) {
+    toast('وصلتك رسالة جديدة. افتح «إعلاناتي»');
+    try { if (Notification.permission === 'granted') new Notification('وينها؟', { body: 'وصلتك رسالة جديدة', icon: 'icon-192.png' }); } catch {}
+  }
+  unread = n;
+  if (n) link.dataset.n = n; else link.removeAttribute('data-n');
+}
+setInterval(() => checkMessages(location.hash === '#mine'), 45000);
+
 function route() {
   const hash = location.hash.slice(1), cut = hash.indexOf('-');
   const page = cut < 0 ? hash : hash.slice(0, cut), arg = cut < 0 ? '' : hash.slice(cut + 1);
@@ -203,11 +248,12 @@ function route() {
   if (page === 'privacy') privacy();
   else if (page === 'delete') deletion();
   else if (page === 'login' || (page === 'new' && !profile)) account();
-  else if (page === 'ad' && a) detail(a);
+  else if (page === 'ad' && a) { detail(a); extras(a); }
   else if (page === 'edit' && a?.mine) form(a.type, a);
   else if (page === 'new') form(arg || 'lost');
   else if (page === 'mine') mine();
   else home();
+  checkMessages(page === 'mine');
   const current = ['mine', 'new', 'login', 'privacy'].includes(page) ? page : page === '' || page === 'home' ? 'home' : '';
   document.querySelectorAll('nav a').forEach(l => l.toggleAttribute('aria-current', l.hash === '#' + current));
   scrollTo(0, 0);
@@ -261,10 +307,16 @@ app.addEventListener('submit', async e => {
       if (new Date(d.year, d.month - 1, d.day).getDate() !== Number(d.day)) return toast('هذا اليوم غير موجود في الشهر المختار');
       if (d.date > today()) return toast('التاريخ لا يمكن أن يكون في المستقبل');
       delete d.day; delete d.month; delete d.year;
-      let img = old?.img || '';
-      if (d.photo?.size) img = await shrink(d.photo);
+      const files = new FormData(f).getAll('photo').filter(x => x.size);
+      if (files.length > 4) return toast('أقصى عدد 4 صور');
       delete d.photo;
-      const row = { ...d, img: d.cat === 'docs' ? '' : img };
+      const row = { ...d };
+      if (d.cat === 'docs') Object.assign(row, { img: '' }, old?.imgs || old ? { imgs: [] } : {});
+      else if (files.length) {
+        const [first, ...rest] = await Promise.all(files.map(shrink));
+        row.img = first;
+        if (rest.length || old) row.imgs = rest;
+      }
       const saved = await run((old ? db.from('ads').update(row).eq('id', id) : db.from('ads').insert(row)).select('id').single());
       await load(); location.hash = 'ad-' + saved.id; toast(old ? 'حُفظت التعديلات' : 'نُشر الإعلان');
     }
@@ -275,7 +327,8 @@ app.addEventListener('submit', async e => {
 app.addEventListener('input', e => {
   if (e.target.name === 'agree') document.getElementById('agreeWarn').hidden = e.target.checked;
   const k = e.target.dataset.f;
-  if (k) { filters[k] = e.target.value; results(); }
+  if (k === 'city') { filters.city = e.target.value; filters.area = ''; home(); return; }
+  if (k) { filters[k] = k === 'area' ? e.target.selectedOptions[0].value : e.target.value; results(); }
   if (e.target.name === 'cat') document.getElementById('imgBox').hidden = e.target.value === 'docs';
 });
 
@@ -284,7 +337,14 @@ app.addEventListener('click', async e => {
   if (!b) return;
   const { cat, act, id } = b.dataset;
   if (cat) { filters.cat = filters.cat === cat ? '' : cat; home(); }
-  if (act === 'reset') { Object.assign(filters, {q:'',cat:'',city:'',type:'',sort:'new'}); home(); }
+  if (b.dataset.src) app.querySelector('.detail .pic img').src = b.dataset.src;
+  if (act === 'returned') {
+    const ad = ads.find(x => x.id === id);
+    await run(db.from('ads').update({ returned: !ad.returned }).eq('id', id));
+    await load(); route(); toast(ad.returned ? 'أعيد فتح الإعلان' : 'الحمد لله! تم إقفال الإعلان');
+  }
+  if (act === 'notify') { try { await Notification.requestPermission(); } catch {} toast('تم. التنبيه يشتغل والموقع مفتوح'); }
+  if (act === 'reset') { Object.assign(filters, {area:'',q:'',cat:'',city:'',type:'',sort:'new'}); home(); }
   if (act === 'logout' && confirm('تبغى تسجل خروج؟')) {
     await db.auth.signOut(); await load(); route();
   }
