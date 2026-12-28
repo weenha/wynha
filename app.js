@@ -179,7 +179,7 @@ async function mine() {
 }
 
 function account() {
-  app.innerHTML = profile ? `<div class="form"><h1>هلا ${esc(profile.first)} ${esc(profile.last)}</h1><p>${esc(profile.email)}</p>${profile.username ? `<p dir="ltr">@${esc(profile.username)}</p>` : `<form id="uname" class="form"><label>اسم المستخدم (4 حروف إنجليزية ثم رقمين، مثل abcd12)<input name="username" required maxlength="30" dir="ltr" autocapitalize="off" autocomplete="off"></label><button class="btn sky">حفظ اسم المستخدم</button></form>`}<button class="btn ghost" data-act="logout">تسجيل الخروج</button><a href="#delete">حذف حسابي</a></div>`
+  app.innerHTML = profile ? `<div class="form"><h1>هلا ${esc(profile.first)} ${esc(profile.last)}</h1><p>${esc(profile.email)}</p><form id="uname" class="form"><label>اسم المستخدم (تقدر تغيره مرة كل 4 أيام)<input name="username" required maxlength="30" dir="ltr" autocapitalize="off" autocomplete="off" value="${esc(profile.username)}"></label><button class="btn sky">حفظ اسم المستخدم</button></form><button class="btn ghost" data-act="logout">تسجيل الخروج</button><a href="#delete">حذف حسابي</a></div>`
   : `<form id="signin" class="form"><h1>تسجيل الدخول</h1>
     <label>الإيميل<input name="email" type="email" required autocomplete="email"></label>
     <label>كلمة المرور<input name="password" type="password" required autocomplete="current-password"></label>
@@ -335,7 +335,13 @@ app.addEventListener('submit', async e => {
     } else if (f.id === 'uname') {
       const name = d.username.trim();
       if (!await usernameOk(name, profile.email)) return;
-      await run(db.from('profiles').update({ username: name }).eq('id', me));
+      if (name === profile.username) return toast('هذا اسمك الحالي');
+      const { error } = await db.from('profiles').update({ username: name }).eq('id', me);
+      if (error) {
+        if (!error.message.includes('username_wait')) return toast('تعذّر حفظ الاسم');
+        const next = new Date(Date.parse(profile.username_changed_at) + 4 * 864e5);
+        return toast('تقدر تغير اسمك بعد ' + next.toLocaleString('ar-SA-u-ca-gregory', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }));
+      }
       await load(); route(); toast('تم حفظ اسم المستخدم');
     } else if (f.id === 'otp') {
       const { error } = await db.auth.verifyOtp({ email: id, token: d.token.trim(), type: 'email' });
