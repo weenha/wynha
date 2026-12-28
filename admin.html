@@ -61,7 +61,7 @@
       if (role === 'owner') tabs.push(['ads', 'كل الإعلانات', ads.length], ['users', 'المسجلين', users.length]);
       $('tabs').innerHTML = tabs.map(([k, t, n]) => `<button class="btn ${k === tab ? '' : 'ghost'}" data-tab="${k}">${t} (${n})</button>`).join('') + '<button class="btn sky" data-tab="">تحديث</button>';
       let html;
-      if (tab === 'users') html = users.map(u => `<div class="card body"><h3>${esc(u.first)} ${esc(u.last)}</h3><p>${esc(u.email)}</p></div>`);
+      if (tab === 'users') html = users.map(u => `<div class="card body"><h3>${esc(u.first)} ${esc(u.last)}</h3>${u.username ? `<p dir="ltr">@${esc(u.username)}</p>` : ''}<p>${esc(u.email)}</p></div>`);
       else if (tab === 'ads') html = ads.map(a => `<form class="card body form" data-ad="${a.id}">
           <label>العنوان<input name="title" required maxlength="60" value="${esc(a.title)}"></label>
           <label>الوصف<textarea name="desc" required maxlength="600">${esc(a.desc)}</textarea></label>
