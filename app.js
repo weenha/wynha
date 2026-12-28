@@ -35,7 +35,7 @@ async function load() {
     profile = res.error ? row : info;
   }
   const list = cols => db.from('ads').select(cols).order('created_at', { ascending: false });
-  let res = await list('id,user_id,type,cat,title,desc,city,area,date,img,created_at,returned');
+  let res = await list('id,user_id,type,cat,title,desc,city,area,date,img,created_at,returned,username');
   if (res.error) res = await list('*'); // قبل تشغيل features.sql
   if (res.error) throw res.error;
   ads = res.data
@@ -58,7 +58,7 @@ const catOpts = (s, f) => opts(Object.entries(CATS).map(([k,v]) => [k,v[1]]), s,
 const cityOpts = (s, f) => opts(CITIES.map(c => [c,c]), s, f);
 const pic = a => `<div class="pic">${a.img ? `<img src="${esc(a.img)}" alt="${esc(a.title)}">` : CATS[a.cat][0]}</div>`;
 const tag = a => a.returned ? '<span class="tag found">رجع لصاحبه ✓</span>' : `<span class="tag ${a.type}">${TYPES[a.type]}</span>`;
-const card = a => `<a class="card" href="#ad-${a.id}">${pic(a)}<div class="body">${tag(a)}<h3>${esc(a.title)}</h3><small>${esc(a.city)}، ${esc(a.area)}</small><small>${fmt(a.created)}</small></div></a>`;
+const card = a => `<a class="card" href="#ad-${a.id}">${pic(a)}<div class="body">${tag(a)}<h3>${esc(a.title)}</h3><small>${esc(a.city)}، ${esc(a.area)}</small><small>${fmt(a.created)}</small>${a.username ? `<small class="user" dir="ltr">@${esc(a.username)}</small>` : ''}</div></a>`;
 
 /* يمنع الأرقام الطويلة (جوال، هوية، آيبان) والروابط وطلبات المال */
 function unsafe(text) {
@@ -74,9 +74,20 @@ function toast(msg) {
   clearTimeout(toast.t); toast.t = setTimeout(() => el.className = '', 3000);
 }
 
+/* البحث عن المستخدمين، حتى من لم ينشر */
+async function findUsers() {
+  const term = filters.q.trim(), box = document.getElementById('users');
+  box.innerHTML = '';
+  if (term.replace(/^@+/, '').length < 2) return;
+  const { data } = await db.rpc('search_users', { term });
+  if (!data?.length || term !== filters.q.trim() || !box.isConnected) return;
+  box.innerHTML = data.map(u => `<button class="userchip" data-user="${esc(u.username)}"><bdi>@${esc(u.username)}</bdi><small>${u.ads ? 'إعلاناته: ' + u.ads : 'ما نشر بعد'}</small></button>`).join('');
+  if (!document.querySelector('#list .card')) document.getElementById('noRes').innerHTML = '';
+}
+
 function results() {
   const q = filters.q.trim();
-  const list = ads.filter(a => (!q || (a.title + ' ' + a.desc + ' ' + a.area).includes(q)) && ['cat','city','type','area'].every(k => !filters[k] || a[k] === filters[k]))
+  const list = ads.filter(a => (!q || (q[0] === '@' ? (a.username || '').toLowerCase().includes(q.slice(1).toLowerCase()) : (a.title + ' ' + a.desc + ' ' + a.area + ' ' + (a.username || '')).toLowerCase().includes(q.toLowerCase()))) && ['cat','city','type','area'].every(k => !filters[k] || a[k] === filters[k]))
     .sort((a,b) => (b.created - a.created) * (filters.sort === 'new' ? 1 : -1));
   const none = list.length ? '' : `<div class="empty">ما لقينا إعلاناً مطابقاً. غيّر البحث أو <a class="btn sky" href="#new-lost">أبلغ عن غرضك</a></div>`;
   // مع أي بحث أو فلتر تظهر الرسالة تحت مربع البحث
@@ -85,12 +96,14 @@ function results() {
   box.innerHTML = searching ? none : '';
   document.getElementById('list').innerHTML = list.map(card).join('') || (searching ? '' : '<div class="empty">ما فيه إعلانات بعد. <a class="btn sky" href="#new">أضف أول إعلان</a></div>');
   if (searching && none) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  findUsers();
 }
 
 function home() {
   app.innerHTML = `
   <section class="hero"><h1>ضاع منك شيء؟ خلّنا نساعدك تلقاه</h1>
-    <input data-f="q" type="search" placeholder="ابحث: آيفون، محفظة، مفاتيح..." aria-label="بحث" value="${esc(filters.q)}">
+    <input data-f="q" type="search" placeholder="ابحث: آيفون، محفظة، أو @اسم المستخدم" aria-label="بحث" value="${esc(filters.q)}">
+    <div id="users" class="row"></div>
     <div id="noRes" role="status"></div>
     ${ads.some(a => a.returned) ? `<p class="returned">🤝 أغراض رجعت لأصحابها: ${ads.filter(a => a.returned).length}</p>` : ''}
     <p id="visitors" ${visitors === null ? 'hidden' : ''}>👁 عدد الزوار: ${visitors}</p>
@@ -188,7 +201,7 @@ function privacy() {
     ['البيانات التي تقدمها', ['بيانات الحساب: الاسم، واسم العائلة، والإيميل، وكلمة المرور (تُحفظ مشفرة).', 'بيانات الإعلان: العنوان، والوصف، والتصنيف، والمدينة، والحي، وتاريخ الفقد أو العثور، وصورة الغرض.', 'الرسائل التي ترسلها لأصحاب الإعلانات وردودهم، والبلاغات وردود الإدارة عليها.']],
     ['بيانات تقنية', ['يحفظ متصفحك بيانات الجلسة على جهازك ليبقى دخولك مستمراً.', 'عند فتح الموقع قد تسجل الجهات المستضيفة والمزودة للملفات (GitHub و Supabase و Google Fonts و jsDelivr) بيانات تقنية مثل عنوان الإنترنت ونوع المتصفح.']],
     ['لماذا نجمعها', ['لإنشاء حسابك وإدارة إعلاناتك.', 'لتمكين التواصل بين من فقد غرضاً ومن وجده.', 'لمتابعة البلاغات ومنع الاحتيال والإساءة.', 'لا نبيع بياناتك ولا نؤجرها.']],
-    ['من يطلع عليها', ['الإعلانات وصورها والمدينة والحي عامة يراها أي زائر.', 'الرسالة تظهر لمرسلها ولصاحب الإعلان.', 'البلاغات يطلع عليها المشرفون، والأسماء والإيميلات يطلع عليها مدير الموقع.', 'مدير الموقع يقدر تقنياً يطلع على البيانات المحفوظة، ومنها الرسائل.', 'قد نشارك ما يلزم مع الجهات المختصة إذا أوجبت الأنظمة ذلك.']],
+    ['من يطلع عليها', ['الإعلانات وصورها والمدينة والحي عامة يراها أي زائر. واسم المستخدم عام ويمكن البحث عنه حتى لو لم تنشر.', 'الرسالة تظهر لمرسلها ولصاحب الإعلان.', 'البلاغات يطلع عليها المشرفون، والأسماء والإيميلات يطلع عليها مدير الموقع.', 'مدير الموقع يقدر تقنياً يطلع على البيانات المحفوظة، ومنها الرسائل.', 'قد نشارك ما يلزم مع الجهات المختصة إذا أوجبت الأنظمة ذلك.']],
     ['مكان الحفظ ومدته', ['تُحفظ البيانات لدى Supabase على خوادم في أيرلندا، أي خارج المملكة العربية السعودية.', 'تبقى البيانات ما دام حسابك قائماً أو إلى أن تطلب حذفها. وقد تبقى البلاغات لمتابعة الإساءة.']],
     ['الحماية', ['نستخدم الاتصال المشفر وصلاحيات تحد من الوصول للبيانات، لكن لا توجد خدمة على الإنترنت آمنة بنسبة كاملة.', 'اختر كلمة مرور قوية لا تستخدمها في مكان آخر، ولا تشاركها مع أحد.', 'لا يتم حالياً التحقق من ملكية الإيميل، فلا تعتمد على الاسم وحده لمعرفة من يراسلك.']],
     ['ما يُمنع نشره', ['صور الهويات والجوازات والبطاقات البنكية والوثائق الحساسة.', 'أرقام الجوال والهوية والحسابات، والعنوان الدقيق.', 'الإعلانات الكاذبة أو المضللة، وطلب المال مقابل تسليم غرض. ويحق لنا حذف أي إعلان مخالف.']],
@@ -215,6 +228,7 @@ async function extras(a) {
   const text = `${TYPES[a.type]}: ${a.title}، ${a.city} - ${a.area}\n${url}`;
   side.insertAdjacentHTML('beforeend', `<div class="row extra"><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">مشاركة بواتساب</a>
     ${a.mine ? `<button class="btn sky" data-act="returned" data-id="${a.id}">${a.returned ? 'إعادة فتح الإعلان' : 'رجع لصاحبه ✓'}</button>` : ''}</div>`);
+  if (a.username) side.querySelector('h1').insertAdjacentHTML('afterend', `<button class="btn ghost" dir="ltr" data-user="${esc(a.username)}" title="كل إعلاناته">@${esc(a.username)}</button>`);
   if (a.returned) app.querySelector('#contact')?.replaceWith('الغرض رجع لصاحبه، والإعلان مقفل.');
   const { data } = await db.from('ads').select('imgs').eq('id', a.id).maybeSingle();
   const main = app.querySelector('.detail .pic');
@@ -382,6 +396,7 @@ app.addEventListener('click', async e => {
     const { error } = await db.auth.resend({ type: 'signup', email: id });
     toast(error ? 'انتظر دقيقة ثم حاول' : 'أرسلنا رمزاً جديداً');
   }
+  if (b.dataset.user) { Object.assign(filters, {q:'@' + b.dataset.user, cat:'', city:'', type:'', area:''}); if (['', '#home'].includes(location.hash)) home(); else location.hash = 'home'; }
   if (act === 'reset') { Object.assign(filters, {area:'',q:'',cat:'',city:'',type:'',sort:'new'}); home(); }
   if (act === 'logout' && confirm('تبغى تسجل خروج؟')) {
     await db.auth.signOut(); await load(); route();
