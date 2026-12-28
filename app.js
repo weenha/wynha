@@ -153,7 +153,7 @@ async function mine() {
 }
 
 function account() {
-  app.innerHTML = profile ? `<div class="form"><h1>هلا ${esc(profile.first)} ${esc(profile.last)}</h1><p>${esc(profile.email)}</p><button class="btn red" data-act="logout">تسجيل الخروج</button></div>`
+  app.innerHTML = profile ? `<div class="form"><h1>هلا ${esc(profile.first)} ${esc(profile.last)}</h1><p>${esc(profile.email)}</p><button class="btn ghost" data-act="logout">تسجيل الخروج</button><a href="#delete">حذف حسابي</a></div>`
   : `<form id="signin" class="form"><h1>تسجيل الدخول</h1>
     <label>الإيميل<input name="email" type="email" required autocomplete="email"></label>
     <label>كلمة المرور<input name="password" type="password" required autocomplete="current-password"></label>
@@ -179,12 +179,20 @@ function privacy() {
     ['الحماية', ['نستخدم الاتصال المشفر وصلاحيات تحد من الوصول للبيانات، لكن لا توجد خدمة على الإنترنت آمنة بنسبة كاملة.', 'اختر كلمة مرور قوية لا تستخدمها في مكان آخر، ولا تشاركها مع أحد.', 'لا يتم حالياً التحقق من ملكية الإيميل، فلا تعتمد على الاسم وحده لمعرفة من يراسلك.']],
     ['ما يُمنع نشره', ['صور الهويات والجوازات والبطاقات البنكية والوثائق الحساسة.', 'أرقام الجوال والهوية والحسابات، والعنوان الدقيق.', 'الإعلانات الكاذبة أو المضللة، وطلب المال مقابل تسليم غرض. ويحق لنا حذف أي إعلان مخالف.']],
     ['سلامتك', ['لا تحوّل أي مبلغ لاستلام غرضك.', 'اطلب من المطالب بالغرض علامة تثبت ملكيته، وسلّم واستلم في مكان عام.', 'الموقع وسيط للإعلان، ولا يضمن صحة الإعلانات أو هوية المستخدمين.']],
-    ['حقوقك', ['لك أن تعرف كيف تُستخدم بياناتك، وتطلب الاطلاع عليها أو تصحيحها أو حذفها، وتسحب موافقتك، وفق نظام حماية البيانات الشخصية السعودي.', 'تقدر تعدل وتحذف إعلاناتك بنفسك من «إعلاناتي».', 'ولك تقديم شكوى للهيئة السعودية للبيانات والذكاء الاصطناعي (سدايا).']],
+    ['حقوقك', ['لك أن تعرف كيف تُستخدم بياناتك، وتطلب الاطلاع عليها أو تصحيحها أو حذفها، وتسحب موافقتك، وفق نظام حماية البيانات الشخصية السعودي.', 'تقدر تعدل وتحذف إعلاناتك بنفسك من «إعلاناتي»، وتحذف حسابك من <a href="#delete">صفحة حذف الحساب</a>.', 'ولك تقديم شكوى للهيئة السعودية للبيانات والذكاء الاصطناعي (سدايا).']],
     ['صغار السن', ['من عمره أقل من 18 سنة يستخدم الموقع بموافقة ولي أمره.']],
     ['تحديث السياسة', ['قد نعدل هذه السياسة، وننشر النسخة الجديدة في هذه الصفحة.']],
     ['التواصل', ['لأي استفسار أو طلب يخص بياناتك راسلنا على <a href="mailto:idv96433@gmail.com">idv96433@gmail.com</a> ونسعى للرد خلال 30 يوماً.']]
   ];
   app.innerHTML = `<div class="form"><h1>سياسة الخصوصية</h1>${parts.map(([t, ps], i) => `<div><h3>${i + 1}. ${t}</h3>${ps.map(p => `<p>${p}</p>`).join('')}</div>`).join('')}</div>`;
+}
+
+function deletion() {
+  app.innerHTML = `<div class="form"><h1>حذف الحساب في «وينها؟»</h1>
+    <p>عند الحذف نمسح نهائياً: حسابك واسمك وإيميلك، وإعلاناتك وصورها، والرسائل التي أرسلتها والواردة على إعلاناتك. وتبقى البلاغات بدون ربطها بك، لمتابعة الإساءة.</p>
+    ${profile ? `<p>حسابك الحالي: ${esc(profile.email)}</p><button class="btn red" data-act="erase">حذف حسابي نهائياً</button>`
+    : '<p>سجل دخولك ثم ارجع لهذه الصفحة واضغط زر الحذف.</p><a class="btn" href="#login">تسجيل الدخول</a>'}
+    <p>ما تقدر تدخل؟ أرسل طلب الحذف من إيميلك المسجل إلى <a href="mailto:idv96433@gmail.com">idv96433@gmail.com</a></p></div>`;
 }
 
 function route() {
@@ -193,6 +201,7 @@ function route() {
   const a = ads.find(x => x.id === arg);
   document.getElementById('userLink').textContent = profile ? profile.first : 'تسجيل الدخول';
   if (page === 'privacy') privacy();
+  else if (page === 'delete') deletion();
   else if (page === 'login' || (page === 'new' && !profile)) account();
   else if (page === 'ad' && a) detail(a);
   else if (page === 'edit' && a?.mine) form(a.type, a);
@@ -278,6 +287,10 @@ app.addEventListener('click', async e => {
   if (act === 'reset') { Object.assign(filters, {q:'',cat:'',city:'',type:'',sort:'new'}); home(); }
   if (act === 'logout' && confirm('تبغى تسجل خروج؟')) {
     await db.auth.signOut(); await load(); route();
+  }
+  if (act === 'erase' && confirm('حذف الحساب نهائي ولا يمكن التراجع عنه. متأكد؟')) {
+    await run(db.rpc('delete_me'));
+    await db.auth.signOut({ scope: 'local' }); await load(); location.hash = 'home'; toast('تم حذف حسابك');
   }
   if (act === 'del' && confirm('تحذف الإعلان نهائياً؟')) {
     await run(db.from('ads').delete().eq('id', id));
