@@ -183,7 +183,7 @@ function account() {
   : `<form id="signin" class="form"><h1>تسجيل الدخول</h1>
     <label>الإيميل<input name="email" type="email" required autocomplete="email"></label>
     <label>كلمة المرور<input name="password" type="password" required autocomplete="current-password"></label>
-    <button class="btn">دخول</button></form>
+    <button class="btn">دخول</button><a href="#forgot">نسيت كلمة المرور؟</a></form>
     <form id="account" class="form"><h2>ما عندك حساب؟ سجل جديد</h2>
     <label>اسم المستخدم (4 حروف إنجليزية ثم رقمين، مثل abcd12)<input name="username" required maxlength="30" dir="ltr" autocapitalize="off" autocomplete="off"></label>
     <label>الاسم<input name="first" required maxlength="30" autocomplete="given-name"></label>
@@ -276,12 +276,27 @@ async function usernameOk(name, email) {
   return state === 'ok';
 }
 
+function forgotForm() {
+  app.innerHTML = `<form id="forgot" class="form"><h1>نسيت كلمة المرور</h1>
+    <label>إيميل حسابك<input name="email" type="email" required autocomplete="email"></label>
+    <button class="btn sky">أرسل الرمز</button></form>`;
+}
+
+function resetForm(email) {
+  app.innerHTML = `<form id="reset" class="form" data-id="${esc(email)}"><h1>كلمة مرور جديدة</h1>
+    <p>إذا الإيميل مسجل عندنا، بيوصلك رمز على ${esc(email)}. شيك على البريد المزعج.</p>
+    <label>الرمز<input name="token" required inputmode="numeric" autocomplete="one-time-code" maxlength="10"></label>
+    <label>كلمة المرور الجديدة (8 خانات على الأقل)<input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+    <button class="btn sky">تغيير كلمة المرور</button></form>`;
+}
+
 function route() {
   const hash = location.hash.slice(1), cut = hash.indexOf('-');
   const page = cut < 0 ? hash : hash.slice(0, cut), arg = cut < 0 ? '' : hash.slice(cut + 1);
   const a = ads.find(x => x.id === arg);
   document.getElementById('userLink').textContent = profile ? profile.username || profile.first : 'تسجيل الدخول';
   if (page === 'privacy') privacy();
+  else if (page === 'forgot') forgotForm();
   else if (page === 'delete') deletion();
   else if (page === 'login' || (page === 'new' && !profile)) account();
   else if (page === 'ad' && a) { detail(a); extras(a); }
@@ -307,7 +322,7 @@ app.addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target, d = Object.fromEntries(new FormData(f)), id = f.dataset.id;
   const btn = f.querySelector('button:not([type=button])');
-  if (!['account', 'signin', 'otp', 'uname'].includes(f.id)) {
+  if (!['account', 'signin', 'otp', 'uname', 'forgot', 'reset'].includes(f.id)) {
     const error = unsafe([d.msg, d.reply, d.title, d.desc, d.area].filter(Boolean).join(' | '));
     if (error) return toast(error);
   }
@@ -332,6 +347,19 @@ app.addEventListener('submit', async e => {
       me = data.user.id;
       await run(db.from('profiles').upsert({ id: me, ...info }));
       await load(); route(); toast('تم إنشاء حسابك');
+    } else if (f.id === 'forgot') {
+      const { error } = await db.auth.resetPasswordForEmail(d.email);
+      if (error) return toast('تعذّر الإرسال الآن، حاول بعد قليل');
+      resetForm(d.email);
+    } else if (f.id === 'reset') {
+      if (!f.dataset.verified) {
+        const { error } = await db.auth.verifyOtp({ email: id, token: d.token.trim(), type: 'recovery' });
+        if (error) return toast('الرمز غير صحيح أو انتهت صلاحيته');
+        f.dataset.verified = '1'; // الرمز يستخدم مرة واحدة
+      }
+      const { error } = await db.auth.updateUser({ password: d.password });
+      if (error) return toast('اختر كلمة مرور أقوى ومختلفة عن السابقة');
+      await load(); location.hash = 'home'; toast('تم تغيير كلمة المرور');
     } else if (f.id === 'uname') {
       const name = d.username.trim();
       if (!await usernameOk(name, profile.email)) return;
