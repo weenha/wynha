@@ -114,7 +114,7 @@
       if (!role) return;
       const newest = t => run(db.from(t).select('*').order('created_at', { ascending: false }));
       const reports = await newest('reports'), deleted = await newest('deletions');
-      const ads = await run(db.from('ads').select('id,title,desc,city,area,img').order('created_at', { ascending: false }));
+      const ads = (await run(db.from('ads').select('id,title,desc,city,area,img,hidden').order('created_at', { ascending: false }))).filter(a => !a.hidden);
       const saved = new Set((await run(db.from('ad_status').select('*'))).filter(x => x.done).map(x => x.ad_id));
       const users = role === 'owner' ? [...await run(db.from('profiles').select('*')), ...FAKE] : [];
       const openAds = ads.filter(a => !saved.has(a.id)), doneAds = ads.filter(a => saved.has(a.id));
@@ -146,7 +146,8 @@
 
       let html;
       if (tab === 'users') html = users.map(u => `<div class="card body"><h3>${esc(u.first)} ${esc(u.last)}</h3>${u.username ? `<p dir="ltr">@${esc(u.username)}</p>` : ''}<p>${esc(u.email)}</p></div>`);
-      else if (tab === 'deleted') html = deleted.map(x => `<div class="card body"><h3>${esc(x.ad_title)}</h3><p>سبب الحذف: ${esc(x.reason)}</p><small>حذفه ${esc(x.deleted_by)}، ${new Date(x.created_at).toLocaleString('ar-SA-u-ca-gregory')}</small></div>`);
+      else if (tab === 'deleted') html = deleted.map(x => `<div class="card body"><h3>${esc(x.ad_title)}</h3><p>سبب الحذف: ${esc(x.reason)}</p><small>حذفه ${esc(x.deleted_by)}، ${new Date(x.created_at).toLocaleString('ar-SA-u-ca-gregory')}</small>
+        ${x.ad_id ? `<div class="row"><button class="btn" data-unhide="${x.ad_id}">إرجاع لغير المنفذة</button></div>` : '<p class="note">محذوف نهائياً قبل التحديث، ما يمكن استرجاعه.</p>'}</div>`);
       else if (tab === 'open') html = [...openAds.map(adCard), ...openReports.map(reportCard)];
       else if (tab === 'done') html = [...doneAds.map(adCard), ...doneReports.map(reportCard)];
       else html = ads.map(adCard);
@@ -156,12 +157,16 @@
     $('panel').addEventListener('click', async e => {
       const b = e.target.closest('button');
       if (!b) return;
-      const { tab: t, done, del, save, restore } = b.dataset;
+      const { tab: t, done, del, save, restore, unhide } = b.dataset;
       if (b.id === 'logout') { await db.auth.signOut(); role = null; tab = 'all'; return show(); }
       if (t !== undefined) { if (t) tab = t; return show(); }
       if (save || restore) {
         await run(db.from('ad_status').upsert({ ad_id: save || restore, done: !!save }));
         celebrate(save ? 'تم الحفظ في المنفذة' : 'رجع لغير المنفذة', save ? '#f0c04a' : '#8b5cf6');
+      }
+      if (unhide) {
+        await run(db.rpc('admin_restore_ad', { target: unhide }));
+        celebrate('رجع لغير المنفذة', '#8b5cf6');
       }
       if (done) {
         const now = b.textContent.trim() === 'تم التنفيذ';
@@ -169,7 +174,7 @@
         if (now) celebrate('تم التنفيذ', '#f0c04a');
       }
       if (del && !await remove(del)) return;
-      if (save || restore || done || del) show();
+      if (save || restore || done || del || unhide) show();
       if (del) celebrate('تم الحذف', '#ff6b5e');
     });
 
