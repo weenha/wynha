@@ -170,7 +170,7 @@ async function mine() {
   const reports = me ? await run(db.from('reports').select('*').eq('reporter', me)) : [];
   const list = ads.filter(a => a.mine);
   const sent = msgs.filter(m => m.sender === me);
-  app.innerHTML = `<h1>إعلاناتي</h1><p><button class="btn ghost" data-act="notify">فعّل تنبيه الرسائل</button></p><div class="grid">${list.map(a => `<div>${card(a)}
+  app.innerHTML = `<h1>إعلاناتي</h1><p><button class="btn ghost" data-act="notify">فعّل إشعارات الرسائل</button></p><div class="grid">${list.map(a => `<div>${card(a)}
     <div class="row"><a class="btn" href="#edit-${a.id}">تعديل</a><button class="btn red" data-act="del" data-id="${a.id}">حذف</button></div>
     ${msgs.filter(m => m.ad_id === a.id && m.sender !== me).map(m => `<form class="form note answer" data-id="${m.id}"><p>رسالة: ${esc(m.body)}</p>
       <textarea name="reply" required maxlength="400" aria-label="ردك">${esc(m.reply)}</textarea><button class="btn sky">رد</button></form>`).join('')}</div>`).join('') || '<div class="empty">ما عندك إعلانات بعد. <a class="btn" href="#new">أضف إعلانك الأول</a></div>'}</div>
@@ -201,7 +201,7 @@ function privacy() {
     ['البيانات التي تقدمها', ['بيانات الحساب: الاسم، واسم العائلة، والإيميل، وكلمة المرور (تُحفظ مشفرة).', 'بيانات الإعلان: العنوان، والوصف، والتصنيف، والمدينة، والحي، وتاريخ الفقد أو العثور، وصورة الغرض.', 'الرسائل التي ترسلها لأصحاب الإعلانات وردودهم، والبلاغات وردود الإدارة عليها.']],
     ['بيانات تقنية', ['يحفظ متصفحك بيانات الجلسة على جهازك ليبقى دخولك مستمراً.', 'عند فتح الموقع قد تسجل الجهات المستضيفة والمزودة للملفات (GitHub و Supabase و Google Fonts و jsDelivr) بيانات تقنية مثل عنوان الإنترنت ونوع المتصفح.']],
     ['لماذا نجمعها', ['لإنشاء حسابك وإدارة إعلاناتك.', 'لتمكين التواصل بين من فقد غرضاً ومن وجده.', 'لمتابعة البلاغات ومنع الاحتيال والإساءة.', 'لا نبيع بياناتك ولا نؤجرها.']],
-    ['من يطلع عليها', ['الإعلانات وصورها والمدينة والحي عامة يراها أي زائر. واسم المستخدم عام ويمكن البحث عنه حتى لو لم تنشر.', 'الرسالة تظهر لمرسلها ولصاحب الإعلان.', 'البلاغات يطلع عليها المشرفون، والأسماء والإيميلات يطلع عليها مدير الموقع.', 'مدير الموقع يقدر تقنياً يطلع على البيانات المحفوظة، ومنها الرسائل.', 'قد نشارك ما يلزم مع الجهات المختصة إذا أوجبت الأنظمة ذلك.']],
+    ['من يطلع عليها', ['الإعلانات وصورها والمدينة والحي عامة يراها أي زائر. واسم المستخدم عام ويمكن البحث عنه حتى لو لم تنشر.', 'الرسالة تظهر لمرسلها ولصاحب الإعلان.', 'إذا فعّلت الإشعارات نحفظ رمز اشتراك جهازك، وتمر الإشعارات عبر خدمة متصفحك.', 'البلاغات يطلع عليها المشرفون، والأسماء والإيميلات يطلع عليها مدير الموقع.', 'مدير الموقع يقدر تقنياً يطلع على البيانات المحفوظة، ومنها الرسائل.', 'قد نشارك ما يلزم مع الجهات المختصة إذا أوجبت الأنظمة ذلك.']],
     ['مكان الحفظ ومدته', ['تُحفظ البيانات لدى Supabase على خوادم في أيرلندا، أي خارج المملكة العربية السعودية.', 'تبقى البيانات ما دام حسابك قائماً أو إلى أن تطلب حذفها. وقد تبقى البلاغات لمتابعة الإساءة.']],
     ['الحماية', ['نستخدم الاتصال المشفر وصلاحيات تحد من الوصول للبيانات، لكن لا توجد خدمة على الإنترنت آمنة بنسبة كاملة.', 'اختر كلمة مرور قوية لا تستخدمها في مكان آخر، ولا تشاركها مع أحد.', 'لا يتم حالياً التحقق من ملكية الإيميل، فلا تعتمد على الاسم وحده لمعرفة من يراسلك.']],
     ['ما يُمنع نشره', ['صور الهويات والجوازات والبطاقات البنكية والوثائق الحساسة.', 'أرقام الجوال والهوية والحسابات، والعنوان الدقيق.', 'الإعلانات الكاذبة أو المضللة، وطلب المال مقابل تسليم غرض. ويحق لنا حذف أي إعلان مخالف.']],
@@ -288,6 +288,29 @@ function resetForm(email) {
     <label>الرمز<input name="token" required inputmode="numeric" autocomplete="one-time-code" maxlength="10"></label>
     <label>كلمة المرور الجديدة (8 خانات على الأقل)<input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
     <button class="btn sky">تغيير كلمة المرور</button></form>`;
+}
+
+/* إشعارات الجوال */
+const PUSH_KEY = 'BA9TzbO4k74HdDL0eceBhpdqrmhijNxbHB7dYdxrPrfrDFeg9-Br8cuD6rJYfflaeq3q9P_MVrekU1WxAM1Q93U';
+const ping = (id, kind) => db.functions.invoke('notify', { body: { id, kind } }).catch(console.error);
+
+async function enablePush() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return toast('جهازك أو متصفحك ما يدعم الإشعارات');
+  if (await Notification.requestPermission() !== 'granted') return toast('الإشعارات مرفوضة. فعّلها من إعدادات الجهاز');
+  await navigator.serviceWorker.register('sw.js');
+  const reg = await navigator.serviceWorker.ready;
+  const key = Uint8Array.from(atob(PUSH_KEY.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const pushSub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  await run(db.rpc('save_push', { s: pushSub.toJSON() }));
+  toast('تم تفعيل الإشعارات');
+}
+
+async function dropPush() {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    const pushSub = await reg?.pushManager.getSubscription();
+    if (pushSub) await db.from('push_subs').delete().eq('endpoint', pushSub.endpoint);
+  } catch (e) { console.error(e); }
 }
 
 function route() {
@@ -377,10 +400,12 @@ app.addEventListener('submit', async e => {
       await load(); location.hash = 'home'; route(); toast('تم تأكيد إيميلك');
     } else if (f.id === 'contact') {
       if (!profile) { location.hash = 'login'; return toast('سجل دخولك أول'); }
-      await run(db.from('messages').insert({ ad_id: id, body: d.msg.trim() }));
+      const sent = await run(db.from('messages').insert({ ad_id: id, body: d.msg.trim() }).select('id').single());
+      ping(sent.id, 'message');
       f.reset(); toast('وصلت رسالتك. تلقى الرد في «إعلاناتي»');
     } else if (f.classList.contains('answer')) {
       await run(db.from('messages').update({ reply: d.reply.trim() }).eq('id', id));
+      ping(id, 'reply');
       toast('وصل ردك');
     } else {
       const old = ads.find(a => a.id === id);
@@ -425,7 +450,7 @@ app.addEventListener('click', async e => {
     await run(db.from('ads').update({ returned: !ad.returned }).eq('id', id));
     await load(); route(); toast(ad.returned ? 'أعيد فتح الإعلان' : 'الحمد لله! تم إقفال الإعلان');
   }
-  if (act === 'notify') { try { await Notification.requestPermission(); } catch {} toast('تم. التنبيه يشتغل والموقع مفتوح'); }
+  if (act === 'notify') { try { await enablePush(); } catch (err) { console.error(err); toast('تعذّر تفعيل الإشعارات'); } }
   if (act === 'resend') {
     const { error } = await db.auth.resend({ type: 'signup', email: id });
     toast(error ? 'انتظر دقيقة ثم حاول' : 'أرسلنا رمزاً جديداً');
@@ -433,7 +458,7 @@ app.addEventListener('click', async e => {
   if (b.dataset.user) { Object.assign(filters, {q:'@' + b.dataset.user, cat:'', city:'', type:'', area:''}); if (['', '#home'].includes(location.hash)) home(); else location.hash = 'home'; }
   if (act === 'reset') { Object.assign(filters, {area:'',q:'',cat:'',city:'',type:'',sort:'new'}); home(); }
   if (act === 'logout' && confirm('تبغى تسجل خروج؟')) {
-    await db.auth.signOut(); await load(); route();
+    await dropPush(); await db.auth.signOut(); await load(); route();
   }
   if (act === 'erase' && confirm('حذف الحساب نهائي ولا يمكن التراجع عنه. متأكد؟')) {
     await run(db.rpc('delete_me'));
