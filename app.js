@@ -295,6 +295,7 @@ const PUSH_KEY = 'BA9TzbO4k74HdDL0eceBhpdqrmhijNxbHB7dYdxrPrfrDFeg9-Br8cuD6rJYff
 const ping = (id, kind) => db.functions.invoke('notify', { body: { id, kind } }).catch(console.error);
 
 async function enablePush() {
+  if (!(await db.auth.getSession()).data.session) { location.hash = 'login'; return toast('سجل دخولك أول، ثم فعّل الإشعارات'); }
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) return toast('جهازك أو متصفحك ما يدعم الإشعارات');
   if (await Notification.requestPermission() !== 'granted') return toast('الإشعارات مرفوضة. فعّلها من إعدادات الجهاز');
   await navigator.serviceWorker.register('sw.js');
