@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سيرفر وينها؟</title>
+<style>
+  *{box-sizing:border-box;margin:0}
+  body{background:#02070a;color:#39ff9c;font-family:monospace;height:100vh;display:flex;flex-direction:column;gap:10px;padding:12px;overflow:hidden}
+  h1{font-size:1.3rem;text-align:center;text-shadow:0 0 12px #39ff9c}
+  .box{border:1px solid #1f7a52;border-radius:10px;padding:10px;background:#04120d;box-shadow:0 0 14px #39ff9c22}
+  .leds{display:flex;justify-content:space-between;direction:ltr}
+  .leds i{width:12px;height:12px;border-radius:50%;background:#39ff9c;box-shadow:0 0 10px #39ff9c;animation:blink 1s infinite}
+  .leds i:nth-child(3n){background:#ffd60a;animation-duration:.6s}
+  .leds i:nth-child(4n){animation-duration:1.7s}
+  @keyframes blink{50%{opacity:.15}}
+  .bar{display:grid;grid-template-columns:70px 1fr 44px;gap:8px;align-items:center;margin:4px 0}
+  .bar div{height:10px;background:#0d2a1e;border-radius:6px;overflow:hidden}
+  .bar b{display:block;height:100%;background:linear-gradient(90deg,#39ff9c,#2ea3e6);transition:width .8s}
+  #log{flex:1;direction:ltr;overflow:hidden;font-size:.75rem;line-height:1.5;white-space:pre}
+</style>
+</head>
+<body>
+  <h1>● WYNHA SERVER — ONLINE</h1>
+  <div class="box leds" id="leds"></div>
+  <div class="box" id="bars"></div>
+  <div class="box" id="log"></div>
+  <script>
+    const $ = id => document.getElementById(id), rnd = n => Math.floor(Math.random() * n);
+    $('leds').innerHTML = '<i></i>'.repeat(14);
+    $('bars').innerHTML = ['المعالج', 'الذاكرة', 'الشبكة'].map(n => `<div class="bar"><span>${n}</span><div><b></b></div><span></span></div>`).join('');
+    const lines = ['GET /index.html 200', 'GET /app.js 200', 'database: connected', 'notify: queue empty', 'search: "wallet" ok', 'backup: done', 'firewall: active', 'GET /style.css 200', 'sync: ok'];
+    const log = [];
+    setInterval(() => {
+      log.push(`[${new Date().toLocaleTimeString('en-GB')}] ${lines[rnd(lines.length)]}  ${rnd(40) + 3}ms`);
+      if (log.length > 40) log.shift();
+      $('log').textContent = log.join('\n');
+      $('log').scrollTop = 1e6;
+    }, 350);
+    setInterval(() => document.querySelectorAll('.bar').forEach(r => {
+      const v = 15 + rnd(70);
+      r.querySelector('b').style.width = v + '%';
+      r.lastElementChild.textContent = v + '%';
+    }), 900);
+    // أول لمسة: ملء الشاشة ومنع انطفائها
+    document.body.onclick = async () => {
+      try { await document.documentElement.requestFullscreen(); await navigator.wakeLock.request('screen'); } catch {}
+    };
+  </script>
+</body>
+</html>
